@@ -33,6 +33,19 @@ class RouterStatus:
 class BroadcastReply:
     Status:         typing.Literal["GOOD", "RISKY"]
     Model:          str
+
+def dynamic_gen(keys_name: list[str], vals_hints: list[str]):
+  '''
+    A dynamic config/schema generator, used for a 
+    customized request structure
+    Keys: Any string
+    Vals: Type hints for the keys
+  '''
+
+  if len(keys_name) != len(vals_hints):
+    return "keys and val hints must have the same length"
+      
+  return {k: str(v) for k, v in zip(keys_name, vals_hints)}
     
 class CatalogChecker:
 
