@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 import orjson, asyncio
 import requests, base64, os
-from storage.store import stored_models
+from storage import store
 
 UNIVERSAL_ENDPOINT = "/v1/chat/completions"
 STORE_PATH = "/storage/store.json"
@@ -145,31 +145,28 @@ async def ReadRouterStatus(status: str = None, layer: str = None) -> bool:
 
 PROVIDER_CONFIG: any = None
 
-async def _UpdateJSONStore(
-    model: str,
-    base_url: str,
-    key_env: str,
-    context_window: int,
-    req_temp: dict[str, typing.Any],
-    response_path: str,
-    auth_header: typing.Literal["Authorization"] = "Authorization",
-    auth_prefix: typing.Literal["Bearer"] = "Bearer",
-    extra_headers: dict[str, typing.Any] | None = None,
-    is_async: bool = True,
+async def _UpdateJSON(
+    base_url:       str,
+    provider_type:  str,
+    key_env:        str,
+    auth_header:    str,
+    extra_headers:  str,
+    model:          str,
+    context_window: str,
+    response_path:  str
 ) -> None:
 
     if os.path.exists(STORE_PATH):
 
-       model_config = orjson.dumps(
+       model_config: bytes = orjson.dumps(
         base_url=base_url,
+        provider_type=provider_type,
         key_env=key_env,
+        auth_header=auth_header,
+        extra_headers=extra_headers,
         model=model,
         context_window=context_window,
-        request_template=req_temp,
-        response_path=response_path,
-        auth_header=auth_header,
-        auth_prefer=auth_prefix,
-        extra_headers=extra_headers
+        response_path=response_path
        )
      
        configs: dict[str, any] | None
@@ -179,51 +176,17 @@ async def _UpdateJSONStore(
 
             if (isinstance(configs, types.NoneType)):
 
-                with open(STORE_PATH, 'w', encoding="utf-8") as store:
+                with open(STORE_PATH, 'w', encoding="utf-8") as read_store:
 
-                    orjson.dumps(store, {model: model_config}, indent=4)
+                    orjson.dumps(read_store, {model: model_config}, indent=4)
 
-            with open(STORE_PATH, 'w', encoding="utf-8") as store:
+            with open(STORE_PATH, 'w', encoding="utf-8") as read_store:
 
                 configs[model] = model_config
-                orjson.dumps(store, configs, indent=4)
-            
+                orjson.dumps(read_store, configs, indent=4)
+
     return None
 
-def _UpdatePyStore(Config: str, Value: str, Model: str = None) -> bool | orjson.JSONDecodeError | AssertionError:
-
-    if Config not in CONFIG_KEYS:
-        raise AssertionError("Config Key does not exist")
-
-    if Config in CONFIG_KEYS and Model:
-
-        setattr(store, Model, Value)
-        updatedConfig = getattr(store, Model, None)
-        
-        if updatedConfig.__getattribute__(Config) == Config:
-
-            DoJSONNext = _UpdateJSONStore(Config, Value, Model)
-
-            if (DoJSONNext):
-                return True
-  
-        else:
-            # dump the log somewhere the human can manually do IG
-            raise AssertionError("Config was not updated in .py file")
-    
-    setattr(store, Config, Value)
-    updatedConfig = getattr(store, Config, None)
-    
-    if updatedConfig.__getattribute__(Config) == Config:
-
-        DoJSONNext = _UpdateJSONStore(Config, Value, Model)
-
-        if (DoJSONNext):
-            return True
-    
-        else:
-            # dump the log somewhere the human can manually do IG
-            raise AssertionError("Config was not updated in .py file")
 
 def CatalogCheck(paramToCheck: str, optParamToCheck: str = None) -> typing.Any | None | list[typing.Any | None]:
     
@@ -357,14 +320,6 @@ def BroadcastListener(func: Callable, tokens_length: int):
     }
 
 def Broadcast(Payload: PromptPayload) -> dict[str, any] | bool:
-
-    validated_model = ModelValidator(Payload.Model)
-    token_length: int
-
-    if (validated_model):
-        token_length = validated_model.encode(Payload.Prompt)
-    else:
-        custom_bpe: object # Soon
 
     sent_broadcast: typing.Literal['RISKY', 'POTENTIAL', False] = BroadcastMessage(Payload.Model, token_length)
 
