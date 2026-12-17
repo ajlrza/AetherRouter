@@ -1,6 +1,10 @@
+<p align="center">
+  <img width="200" height="200" alt="Repository Logo" src="https://github.com/user-attachments/assets/4b14ebf1-be54-49e6-98d6-e60c24964e99" />
+</p>
+
 # AetherRouter
 
-Async LLM API router and gateway that routes requests using model configs you enter and store yourself.
+A self-service, personal LLM API router in Python. Bring your own providers: register each model's endpoint, auth, context window and request/response format in a runtime catalog persisted to JSON.
 
 > Work in progress.
 
@@ -13,7 +17,9 @@ Async LLM API router and gateway that routes requests using model configs you en
 3. **Route** a prompt: the router looks up the stored config for the requested model, checks that the provider is up, and calls the stored endpoint.
 4. **Broadcast** when no model is given or the provider is down: it broadcasts and evaluates the prompt's token length against every stored model's context window, and each model is flagged `POTENTIAL` or `RISKY`.
 
-<img width="1105" height="1004" alt="tikz-export (1)" src="https://github.com/user-attachments/assets/131d28db-4f35-4a7d-8850-9c492061d6e2" />
+<p align="center">
+    <img width="700" src="https://github.com/user-attachments/assets/131d28db-4f35-4a7d-8850-9c492061d6e2" />
+</p>
 
 ## Request layers
 
