@@ -1,20 +1,19 @@
 import typing, types
-import aether.storage.catalog_manager as catalog_manager
+
 from dataclasses import dataclass
 from collections.abc import Callable
+
 import orjson, asyncio
 import requests, base64, os
-from aether.storage import catalog_manager
+
+import aether.storage.catalog_manager as catalog_manager
 
 STORE_PATH = "/storage/store.json"
 ROUTER_STATUSES: set[str] = {"NOT ROUTING", "ROUTING", "ROUTED"}
 ROUTER_LAYERS: set[str] = {"NONE", "ENTRY", "CHECK", "BROADCAST", "LOAD", "UPDATE", "API", "RESPONSE"}
-CONFIG_KEYS: set[str] = ['ContextWindow', 'OperationStatus', 'RPM', 'PREFIX']
 
 lock = asyncio.Lock()
 queue: asyncio.Queue = asyncio.Queue()
-url = "https://github.com"
-headers = {"Authorization": os.getenv("API_CALLER_KEY")} 
 
 @dataclass(slots=True)
 class PromptPayload:
@@ -33,214 +32,8 @@ class BroadcastReply:
     Status:                 typing.Literal["GOOD", "RISKY"]
     Model:                  str
 
-def dynamic_gen(keys_name: list[str], vals_hints: list[str]):
-  '''
-    A dynamic config/schema generator, used for a 
-    customized request structure
-    Keys: Any string
-    Vals: Type hints for the keys
-  '''
 
-  if len(keys_name) != len(vals_hints):
-    return "keys and val hints must have the same length"
-      
-  return {k: str(v) for k, v in zip(keys_name, vals_hints)}
-    
-class CatalogChecker:
-
-    def __init__(self):
-        self.Catalog = catalog_manager.store
-
-    def __contains__(self, Model: str):
-
-        if Model in self.Catalog:
-
-            # Checks the actual python code file
-            providerMetadata = getattr(catalog_manager, Model, None) 
-
-            return providerMetadata
-
-checker: CatalogChecker = CatalogChecker()
-
-async def UpdateRouterStatus(status: str = None, layer: str = None) -> bool:
-
-    if (not status and not layer):
-        print("No status and layer were passed.")
-        return False
-
-    await lock.acquire()
-
-    try:
-        global queue
-        RouterStatus = RouterStatus()
-
-        if (status and layer):
-            await queue.put(
-                {"Status": status, "Layer": layer}
-            )
-
-        elif (not layer and status):
-            await queue.put({"Status": status})
-
-        elif (not status and layer):
-            await queue.put({"Layer": layer})
-
-    except Exception as e:
-        assert e
-        lock.release()
-        return False
-
-    lock.release()
-    return True
-
-async def ReadRouterStatus(status: str = None, layer: str = None) -> bool:
-
-    if (not status and not layer):
-        print("No status and layer were passed.")
-        return False
-
-    await lock.acquire()
-
-    global queue
-    current_router_queue: dict[str, str] = await queue.get()
-
-    if (status and layer):
-
-        try:
-            assert current_router_queue['Status'] == status
-            assert current_router_queue['Layer'] == layer
-            queue.task_done()
-
-        except:
-            print(f"Current Router Status: {current_router_queue['Status']}, Current Router Layer: {current_router_queue['Layer']}" )
-            lock.release()
-            return False
-
-    elif (not layer and status):
-        
-        try:
-            assert current_router_queue['Status'] == status
-            queue.task_done()
-
-        except:
-            print(f"Current Router Status: {current_router_queue['Status']}")
-            lock.release()
-            return False
-        
-    elif (not status and layer):
-
-        try:
-            assert current_router_queue['Layer'] == layer
-            queue.task_done()
-
-        except:
-            print(f"Current Router Layer: {current_router_queue['Layer']}")
-            lock.release()
-            return False
-
-    lock.release()
-    return True
-
-PROVIDER_CONFIG: any = None
-
-async def _UpdateJSON(
-    base_url:       str,
-    provider_type:  str,
-    key_env:        str,
-    auth_header:    str,
-    extra_headers:  str,
-    model:          str,
-    context_window: str,
-    response_path:  str
-) -> None:
-
-    if os.path.exists(STORE_PATH):
-
-       model_config: bytes = orjson.dumps(
-        base_url=base_url,
-        provider_type=provider_type,
-        key_env=key_env,
-        auth_header=auth_header,
-        extra_headers=extra_headers,
-        model=model,
-        context_window=context_window,
-        response_path=response_path
-       )
-     
-       configs: dict[str, any] | None
-
-       with open(STORE_PATH, 'r', encoding="utf-8") as read_store:
-            configs: dict[str, any] | None = orjson.loads(read_store.read())
-
-            if (isinstance(configs, types.NoneType)):
-
-                with open(STORE_PATH, 'w', encoding="utf-8") as read_store:
-
-                    orjson.dumps(read_store, {model: model_config}, indent=4)
-
-            with open(STORE_PATH, 'w', encoding="utf-8") as read_store:
-
-                configs[model] = model_config
-                orjson.dumps(read_store, configs, indent=4)
-
-    return None
-
-
-def CatalogCheck(paramToCheck: str, optParamToCheck: str = None) -> typing.Any | None | list[typing.Any | None]:
-    
-    checkedCatalog: typing.Any | None
-
-    if (optParamToCheck):
-
-        checkedCatalog = checker.__contains__(paramToCheck)
-        optCheckedCatalog = checker.__contains__(optParamToCheck)
-
-        return [checkedCatalog, optCheckedCatalog]
-
-    checkedCatalog = checker.__contains__(paramToCheck)
-
-    if (checkedCatalog):
-        return checkedCatalog
-    else:
-        return None
-
-async def CheckAPI(model: str = None) -> typing.Literal['UP', 'DOWN']:
-
-    Model: str | None
-
-    if model:
-        Model = model.upper()
-
-    # Checks the actual python code file
-    providerMetadataStatus = getattr(catalog_manager, Model, None).__getattribute__('Status') 
-
-    if providerMetadataStatus.__getattribute__('LastUpdate')  > 365:
-        print("Potentially depracated AI API and Model, use at own risk.")
-
-    if (providerMetadataStatus == 'DOWN'):
-        return 'DOWN'
-    
-    return 'UP'
-
-async def CallAPI(config: catalog_manager.APIConfig) -> dict[str, any]:
-
-    try:
-
-        await UpdateRouterStatus(layer='API')
-
-        response = requests.get(config.endpoint, headers=config.auth_header)
-        data = response.json()
-
-        if data.status_code == 200:
-
-            await UpdateRouterStatus(layer='RESPONSE')
-
-            encoded_content = data["content"]
-            decoded_content = base64.b64decode(encoded_content).decode("utf-8")
-            
-            return decoded_content
-    except Exception as e:
-        print(e)
+# ------------------------------------------------------------
 
 def BroadcastMessage(Model: str, tokens_length: int) -> BroadcastReply:
     

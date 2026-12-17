@@ -1,8 +1,12 @@
-import typing
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, asdict
+from typing import Literal, Any
+from types import NoneType
+
 import argparse
-import store
+import os, orjson
+
+# import entire file to access in-memory data in it
+import catalog
 
 @dataclass(slots=True)
 class OperationStatus:
@@ -14,13 +18,13 @@ class APIConfig:
     base_url:                         str
     provider_type:                    Literal["HF", "CLOUD"]
     key_env:                          str
-    auth_header:                      typing.Literal["Authorization"]
-    auth_prefix:                      typing.Literal["Bearer"]
-    extra_headers:                    dict[str, any]
+    auth_header:                      Literal["Authorization"]
+    auth_prefix:                      Literal["Bearer"]
+    extra_headers:                    dict[str, Any]
     model:                            str
     context_window:                   int
-    tier:                             typing.Literal["Free", "Commercial", "Enterprise", "Pro", "Community"] 
-    request_template:                 dict[str, any]
+    tier:                             Literal["Free", "Commercial", "Enterprise", "Pro", "Community"] 
+    request_template:                 dict[str, Any]
     response_path:                    str
     metadata:                         OperationStatus
 
@@ -38,6 +42,8 @@ CONFIG_ARGS: set[str] = (
   "response_path"
 )
 
+CATALOG_JSON_PATH = "./catalog.json"
+
 ap = argparse.ArgumentParser()
 ap.add_argument("base_url", type="str")
 ap.add_argument("provider_type", type="str", choices=["HF", "CLOUD"])
@@ -49,11 +55,44 @@ ap.add_argument("model", type="str")
 ap.add_argument("context_window", type="int")
 ap.add_argument("response_path", type="str")
 
+# -------------------------------------------------------
+
+async def UpdateJSON(
+    base_url:       str,
+    provider_type:  str,
+    key_env:        str,
+    auth_header:    str,
+    extra_headers:  str,
+    model:          str,
+    context_window: str,
+    response_path:  str
+) -> None:
+
+    model_config: bytes = orjson.dumps(
+      base_url=base_url,
+      provider_type=provider_type,
+      key_env=key_env,
+      auth_header=auth_header,
+      extra_headers=extra_headers,
+      model=model,
+      context_window=context_window,
+      response_path=response_path
+    )
+
+    if os.path.exists(CATALOG_JSON_PATH):
+        with open(CATALOG_JSON_PATH, 'w', encoding="utf-8") as write_to_catalog:
+          write_to_catalog.write(model_config)
+    else:
+        with open(CATALOG_JSON_PATH, 'w', encoding="utf-8") as write_new_catalog:
+          write_new_catalog.write(model_config)
+
+    return None
+
 def ModelRegister() -> APIConfig | Literal[False]:
 
   args = ap.parse_args()
 
-  if args.model in store.model_catalog:
+  if args.model in catalog.model_catalog:
      print("Model already exists.")
      return False
 
@@ -81,13 +120,27 @@ def ModelRegister() -> APIConfig | Literal[False]:
 
     setattr(new_model, arg_name, arg_val)
 
-  store.model_catalog.append(new_model)
-  setattr(store, new_model.model, new_model)
+  catalog.model_catalog.append(new_model)
+  setattr(catalog, new_model.model, new_model)
+  UpdateJSON(asdict(new_model))
 
-  if (getattr(store, new_model.model)):
+  if (getattr(catalog, new_model.model)):
     print("Model successfully registered!")
   else:
     print("Model unsuccessfully registered.")
     return False
 
   return new_model
+
+# maybe same logic as model reg, WIP
+def UpdateModel():
+  pass
+
+def CatalogChecker(model: str):
+
+  if model in catalog.model_catalog:
+
+      # Checks the actual python code file
+      provider_metadata = getattr(catalog, model, None) 
+
+      return provider_metadata

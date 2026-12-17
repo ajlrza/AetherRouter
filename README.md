@@ -31,6 +31,8 @@ Under active development. Not all layers are finished.
 
 # Sample API Configuration
 
+
+### Model Catalog - Python Runtime Memory
 ```python
 Anthropic: APIConfig = APIConfig(
     base_url="https://api.anthropic.com/v1/messages",
@@ -44,4 +46,32 @@ Anthropic: APIConfig = APIConfig(
     request_template={"model": "{{model}}", "max_tokens": 1024, "messages": [{"role": "user", "content": "{{prompt}}"}]},
     response_path="content.0.text"
 )
+```
+
+### Model Catalog - JSON Permanent Storage
+```json
+{
+  "Groq": {
+    "base_url": "https://api.groq.com/openai/v1/chat/completions",
+    "key_env": "GROQ_API_KEY",
+    "auth_header": "Authorization",
+    "auth_prefix": "Bearer ",
+    "extra_headers": {},
+    "model": "llama-3.3-70b-versatile",
+    "context_window": 131072,
+    "request_template": {"model": "{{model}}", "messages": [{"role": "user", "content": "{{prompt}}"}]},
+    "response_path": "choices.0.message.content"
+  },
+  "Anthropic": {
+    "base_url": "https://api.anthropic.com/v1/messages",
+    "key_env": "ANTHROPIC_API_KEY",
+    "auth_header": "x-api-key",
+    "auth_prefix": "",
+    "extra_headers": {"anthropic-version": "2023-06-01"},
+    "model": "claude-sonnet-4-6",
+    "context_window": 200000,
+    "request_template": {"model": "{{model}}", "max_tokens": 1024, "messages": [{"role": "user", "content": "{{prompt}}"}]},
+    "response_path": "content.0.text"
+  }
+}
 ```

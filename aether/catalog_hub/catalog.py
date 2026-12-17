@@ -1,4 +1,4 @@
 from catalog_manager import APIConfig
 
-# File permanently re-written during run-time
+# Written to file during runtime
 model_catalog: list[APIConfig]
