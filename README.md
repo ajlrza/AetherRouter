@@ -28,3 +28,20 @@ Each model entry holds the values the router needs to serve it. The supported co
 ## Status
 
 Under active development. Not all layers are finished.
+
+# Sample API Configuration
+
+```python
+Anthropic: APIConfig = APIConfig(
+    base_url="https://api.anthropic.com/v1/messages",
+    provider_type="CLOUD",
+    key_env="ANTHROPIC_API_KEY",
+    auth_header="x-api-key",
+    auth_prefix="",
+    extra_headers={"anthropic-version": "2023-06-01"},
+    model="claude-sonnet-4-6",
+    context_window=200000,
+    request_template={"model": "{{model}}", "max_tokens": 1024, "messages": [{"role": "user", "content": "{{prompt}}"}]},
+    response_path="content.0.text"
+)
+```

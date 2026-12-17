@@ -1,12 +1,11 @@
 import typing, types
-import aether.storage.store as store
+import aether.storage.catalog_manager as catalog_manager
 from dataclasses import dataclass
 from collections.abc import Callable
 import orjson, asyncio
 import requests, base64, os
-from storage import store
+from aether.storage import catalog_manager
 
-UNIVERSAL_ENDPOINT = "/v1/chat/completions"
 STORE_PATH = "/storage/store.json"
 ROUTER_STATUSES: set[str] = {"NOT ROUTING", "ROUTING", "ROUTED"}
 ROUTER_LAYERS: set[str] = {"NONE", "ENTRY", "CHECK", "BROADCAST", "LOAD", "UPDATE", "API", "RESPONSE"}
@@ -19,20 +18,20 @@ headers = {"Authorization": os.getenv("API_CALLER_KEY")}
 
 @dataclass(slots=True)
 class PromptPayload:
-    Prompt:   str
-    Metadata: str
-    Key:      str
-    Model:    str
+    Prompt:                 str
+    Metadata:               str
+    Key:                    str
+    Model:                  str
 
 @dataclass(slots=True)
 class RouterStatus:
-    Status:         typing.Literal["NOT ROUTING", "ROUTING", "ROUTED"]
-    Layer:          typing.Literal["ENTRY", "CHECK", "LOAD", "UPDATE", "API", "RESPONSE"]
+    Status:                 typing.Literal["NOT ROUTING", "ROUTING", "ROUTED"]
+    Layer:                  typing.Literal["ENTRY", "CHECK", "LOAD", "UPDATE", "API", "RESPONSE"]
 
 @dataclass(slots=True)
 class BroadcastReply:
-    Status:         typing.Literal["GOOD", "RISKY"]
-    Model:          str
+    Status:                 typing.Literal["GOOD", "RISKY"]
+    Model:                  str
 
 def dynamic_gen(keys_name: list[str], vals_hints: list[str]):
   '''
@@ -50,15 +49,14 @@ def dynamic_gen(keys_name: list[str], vals_hints: list[str]):
 class CatalogChecker:
 
     def __init__(self):
-        self.Catalog = store.MODEL_CATALOG
+        self.Catalog = catalog_manager.store
 
     def __contains__(self, Model: str):
 
         if Model in self.Catalog:
 
-            upperCaseModel = Model.upper()
             # Checks the actual python code file
-            providerMetadata = getattr(store, upperCaseModel, None) 
+            providerMetadata = getattr(catalog_manager, Model, None) 
 
             return providerMetadata
 
@@ -214,7 +212,7 @@ async def CheckAPI(model: str = None) -> typing.Literal['UP', 'DOWN']:
         Model = model.upper()
 
     # Checks the actual python code file
-    providerMetadataStatus = getattr(store, Model, None).__getattribute__('Status') 
+    providerMetadataStatus = getattr(catalog_manager, Model, None).__getattribute__('Status') 
 
     if providerMetadataStatus.__getattribute__('LastUpdate')  > 365:
         print("Potentially depracated AI API and Model, use at own risk.")
@@ -224,49 +222,13 @@ async def CheckAPI(model: str = None) -> typing.Literal['UP', 'DOWN']:
     
     return 'UP'
 
-async def CallAPI(model: str, endpoint: str) -> dict[str, any]:
-
-    if (endpoint != store.stored_models[model]['Endpoint']):
-        print("Possibly invalid or outdated endpoint, sending request to check..")
-
-        try:
-            response = requests.get(f"https://{model.lower()}.com/docs")
-
-            matching = 'endpoint'
-            data = response.content.decode()
-            new_endpoint = data.rfind(matching)
-
-            if (isinstance(new_endpoint, int)):
-                endpoint: str = new_endpoint
-
-                UpdateRouterStatus(status='API', layer='UPDATE')
-                updated_endpoint: asyncio.Task = asyncio.create_task(
-                    _UpdatePyStore(
-                        Config='Endpoint',
-                        Value=endpoint,
-                        Model=model
-                    )
-                )
-                endpoint_result: bool | orjson.JSONDecodeError | AssertionError = await updated_endpoint
-
-                if (updated_endpoint.done()):
-                    endpoint_result: bool | orjson.JSONDecodeError | AssertionError = updated_endpoint.result()
-
-                if (endpoint_result):
-                    print("Successfully updated new endpoint")
-                else:
-                    print("Cannot update new endpoint, saving new endpoint to cache and saved later.")
-            else:
-                print("Error, no new endpoint found.")
-
-        except:
-            print("Model possibly not available, switch to a new model.")
+async def CallAPI(config: catalog_manager.APIConfig) -> dict[str, any]:
 
     try:
 
         await UpdateRouterStatus(layer='API')
 
-        response = requests.get(endpoint, headers=headers)
+        response = requests.get(config.endpoint, headers=config.auth_header)
         data = response.json()
 
         if data.status_code == 200:
@@ -274,22 +236,15 @@ async def CallAPI(model: str, endpoint: str) -> dict[str, any]:
             await UpdateRouterStatus(layer='RESPONSE')
 
             encoded_content = data["content"]
-            decoded_code = base64.b64decode(encoded_content).decode("utf-8")
+            decoded_content = base64.b64decode(encoded_content).decode("utf-8")
             
-            return {
-                "Action": "",
-                "Avatar": "",
-                "Position": "",
-                "World": "",
-                "Metadata": {}
-            }
-
-    except:
-        pass
+            return decoded_content
+    except Exception as e:
+        print(e)
 
 def BroadcastMessage(Model: str, tokens_length: int) -> BroadcastReply:
     
-    checked_catalog: store.APIConfig = CatalogCheck.__contains__(Model)
+    checked_catalog = CatalogCheck.__contains__(Model)
     reply: BroadcastReply = BroadcastReply()
 
     if (not checked_catalog):
@@ -365,7 +320,8 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
 
             if (checked == 'UP'):
 
-                called_api = asyncio.create_task(CallAPI(endpoint="https://" + model.lower() + UNIVERSAL_ENDPOINT))
+                model_config: APIConfig = 
+                called_api = asyncio.create_task(CallAPI(endpoint=))
 
                 if (called_api.done()):
                     try:
@@ -379,7 +335,6 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
 
         except AssertionError as e:
             print(str(e) + ", searching on huggingface... ")
-
 
     elif isinstance(key, str) and isinstance(model, types.NoneType):
         
