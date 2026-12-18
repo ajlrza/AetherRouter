@@ -10,8 +10,8 @@ import catalog
 
 @dataclass(slots=True)
 class OperationStatus:
-    Status:                           str
-    LastUpdate:                       int
+    status:                           str
+    last_update:                       int
 
 @dataclass(slots=True)
 class APIConfig:
@@ -27,6 +27,10 @@ class APIConfig:
     request_template:                 dict[str, Any]
     response_path:                    str
     metadata:                         OperationStatus
+
+@dataclass(slots=True)
+class APIConfigBroadcast:
+    
 
 # -------------------------------------------------------
 
@@ -136,7 +140,7 @@ def ModelRegister() -> APIConfig | Literal[False]:
 def UpdateModel():
   pass
 
-def CatalogChecker(model: str):
+def CatalogChecker(model: str) -> APIConfig | Literal[False]:
 
   if model in catalog.model_catalog:
 
@@ -144,3 +148,7 @@ def CatalogChecker(model: str):
       provider_metadata = getattr(catalog, model, None) 
 
       return provider_metadata
+
+  elif model not in catalog.model_catalog:
+
+      return False

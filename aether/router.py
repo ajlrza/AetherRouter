@@ -3,17 +3,17 @@ import typing, types
 from dataclasses import dataclass
 from collections.abc import Callable
 
-import orjson, asyncio
-import requests, base64, os
+import asyncio
 
-import aether.storage.catalog_manager as catalog_manager
+from aether import (
+    CatalogChecker,
+    ModelRegister,
+    UpdateModel
+)
 
 STORE_PATH = "/storage/store.json"
 ROUTER_STATUSES: set[str] = {"NOT ROUTING", "ROUTING", "ROUTED"}
 ROUTER_LAYERS: set[str] = {"NONE", "ENTRY", "CHECK", "BROADCAST", "LOAD", "UPDATE", "API", "RESPONSE"}
-
-lock = asyncio.Lock()
-queue: asyncio.Queue = asyncio.Queue()
 
 @dataclass(slots=True)
 class PromptPayload:
@@ -32,16 +32,14 @@ class BroadcastReply:
     Status:                 typing.Literal["GOOD", "RISKY"]
     Model:                  str
 
-
 # ------------------------------------------------------------
 
 def BroadcastMessage(Model: str, tokens_length: int) -> BroadcastReply:
     
-    checked_catalog = CatalogCheck.__contains__(Model)
-    reply: BroadcastReply = BroadcastReply()
+    reply: BroadcastReply = BroadcastReply(Status=None, Model=Model)
 
-    if (not checked_catalog):
-        return False
+    if (checked_catalog is False):
+        reply.Status = "RISKY"
 
     if (checked_catalog.context_window < tokens_length):
         return "RISKY"
@@ -67,12 +65,15 @@ def BroadcastListener(func: Callable, tokens_length: int):
         'VERTEX': func('VERTEX', tokens_length)
     }
 
-def Broadcast(Payload: PromptPayload) -> dict[str, any] | bool:
+def Broadcast(Payload: PromptPayload) -> dict[str, any]:
 
-    sent_broadcast: typing.Literal['RISKY', 'POTENTIAL', False] = BroadcastMessage(Payload.Model, token_length)
+    sent_broadcast: typing.Literal['RISKY', 'POTENTIAL', False] = BroadcastMessage(Payload.Model, len(Payload.Prompt))
 
-    if (sent_broadcast == "RISKY" or not sent_broadcast):
+    if (sent_broadcast == "RISKY"):
+        print("RISKY MODEL")
         return False
+
+    broadcast_response = BroadcastListener()
     
 async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Callable:
 
@@ -92,15 +93,15 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
     if isinstance(key, str) and isinstance(model, str):
 
         await UpdateRouterStatus(layer='CHECK')
-        checkBoth = CatalogCheck(model)
+        checked_both = CatalogCheck(model)
 
         try:
             await UpdateRouterStatus(layer='API')
             
-            assert isinstance(checkBoth, list) == True, "Model configuration does not exist"
-            assert all(isinstance(catalog, object) for catalog in checkBoth) == True, "Listed catalog is not an object"
+            assert isinstance(checked_both, list) == True, "Model configuration does not exist"
+            assert all(isinstance(catalog, object) for catalog in checked_both) == True, "Listed catalog is not an object"
 
-            checked_for_api = asyncio.create_task(CheckAPI(checkBoth[0], checkBoth[1]))
+            checked_for_api = asyncio.create_task(CallAPI(checked_both[0], checked_both[1]))
             checked: any | None = None 
 
             if (checked_for_api.done()):
@@ -114,7 +115,7 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
             if (checked == 'UP'):
 
                 model_config: APIConfig = 
-                called_api = asyncio.create_task(CallAPI(endpoint=))
+                called_api = asyncio.create_task(CallAPI(endpoint))
 
                 if (called_api.done()):
                     try:

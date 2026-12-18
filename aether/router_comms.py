@@ -1,4 +1,7 @@
-from router import lock, queue
+import asyncio
+
+lock = asyncio.Lock()
+queue: asyncio.Queue = asyncio.Queue()
 
 async def UpdateRouterStatus(status: str = None, layer: str = None) -> bool:
 
