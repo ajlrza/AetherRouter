@@ -1,4 +1,5 @@
-import typing, types
+from typing import Literal
+from types import Any, NoneType
 
 from dataclasses import dataclass
 from collections.abc import Callable
@@ -6,9 +7,11 @@ from collections.abc import Callable
 import asyncio
 
 from aether import (
-    CatalogChecker,
-    ModelRegister,
-    UpdateModel
+
+    ReadRouterStatus,
+    UpdateRouterStatus,
+
+    CatalogChecker
 )
 
 STORE_PATH = "/storage/store.json"
@@ -24,27 +27,22 @@ class PromptPayload:
 
 @dataclass(slots=True)
 class RouterStatus:
-    Status:                 typing.Literal["NOT ROUTING", "ROUTING", "ROUTED"]
-    Layer:                  typing.Literal["ENTRY", "CHECK", "LOAD", "UPDATE", "API", "RESPONSE"]
-
-@dataclass(slots=True)
-class BroadcastReply:
-    Status:                 typing.Literal["GOOD", "RISKY"]
-    Model:                  str
+    Status:                 Literal["NOT ROUTING", "ROUTING", "ROUTED"]
+    Layer:                  Literal["ENTRY", "CHECK", "LOAD", "UPDATE", "API", "RESPONSE"]
 
 # ------------------------------------------------------------
 
-def BroadcastMessage(Model: str, tokens_length: int) -> BroadcastReply:
+def BroadcastMessage(Model: str, tokens_length: int) -> Literal["GOOD", "RISKY"] | Literal[False]:
     
-    reply: BroadcastReply = BroadcastReply(Status=None, Model=Model)
+    checked_catalog = CatalogChecker(Model)
 
     if (checked_catalog is False):
-        reply.Status = "RISKY"
+        return False
 
     if (checked_catalog.context_window < tokens_length):
         return "RISKY"
 
-    return "POTENTIAL"
+    return "GOOD"
 
 def BroadcastListener(func: Callable, tokens_length: int):
 
@@ -67,7 +65,7 @@ def BroadcastListener(func: Callable, tokens_length: int):
 
 def Broadcast(Payload: PromptPayload) -> dict[str, any]:
 
-    sent_broadcast: typing.Literal['RISKY', 'POTENTIAL', False] = BroadcastMessage(Payload.Model, len(Payload.Prompt))
+    sent_broadcast = BroadcastMessage(Payload.Model, len(Payload.Prompt))
 
     if (sent_broadcast == "RISKY"):
         print("RISKY MODEL")
@@ -75,9 +73,9 @@ def Broadcast(Payload: PromptPayload) -> dict[str, any]:
 
     broadcast_response = BroadcastListener()
     
-async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Callable:
+async def Route(key: str = None, model: str = None) -> dict[str, any] | Callable:
 
-    if isinstance(key, types.NoneType) and isinstance(model, types.NoneType):
+    if isinstance(key, NoneType) and isinstance(model, NoneType):
         
         # Let's see which model can handle instead
         await UpdateRouterStatus(layer='BROADCAST')
@@ -93,7 +91,7 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
     if isinstance(key, str) and isinstance(model, str):
 
         await UpdateRouterStatus(layer='CHECK')
-        checked_both = CatalogCheck(model)
+        checked_both = CatalogChecker(model)
 
         try:
             await UpdateRouterStatus(layer='API')
@@ -165,7 +163,7 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | types.Ca
             elif (checked == 'DOWN'):
                 return Broadcast
             
-async def Router(Payload: dict[str, any]) -> dict[str, any]:
+async def Router(Payload: PromptPayload) -> dict[str, any]:
 
     # Check for router status first
     status_check_routing = await ReadRouterStatus(layer='ROUTING')
@@ -177,12 +175,12 @@ async def Router(Payload: dict[str, any]) -> dict[str, any]:
     elif status_check_routed:
         await UpdateRouterStatus(status='NOT ROUTING')
     
-    RoutedRequest: dict[str, any] | types.Callable = None
+    RoutedRequest: dict[str, any] | Callable = None
 
     if (Payload.Prompt):
-        RoutedRequest: dict[str, any] | types.Callable = await Route(Payload.Key or None, Payload.Model or None)
+        RoutedRequest: dict[str, any] | Callable = await Route(Payload.Key or None, Payload.Model or None)
 
-        if isinstance(RoutedRequest, types.Callable):
+        if isinstance(RoutedRequest, Callable):
             BroadcastedRequest = RoutedRequest(Payload)
 
         if RoutedRequest == 'DOWN':
