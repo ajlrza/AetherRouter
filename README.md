@@ -25,11 +25,11 @@ A self-service, personal LLM API router in Python. Bring your own providers: reg
 
 A request moves through these layers: `ENTRY`, `CHECK`, `BROADCAST`, `LOAD`, `UPDATE`, `API`, `RESPONSE`.
 
-Router state (`NOT ROUTING`, `ROUTING`, `ROUTED`) and the current layer are tracked through an `asyncio.Queue` guarded by a lock, so concurrent requests see a consistent status.
+Router state (`NOT ROUTING`, `ROUTING`, `ROUTED`) and the current layer are tracked for observability
 
 ## Config store
 
-Each model entry holds the values the router needs to serve it. The supported config keys are `ContextWindow`, `OperationStatus`, `RPM`, and `PREFIX`, plus the endpoint and key. Changes made at runtime are written to the Python store and mirrored to JSON.
+Each model entry holds the values the router needs to serve it plus the endpoint and key. Changes made at runtime are written to the Python store for in-memory performance and stored to JSON permanently.
 
 ## Status
 

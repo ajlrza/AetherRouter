@@ -1,5 +1,7 @@
 from dataclasses import dataclass, asdict
 from typing import Literal, Any
+
+from collections.abc import Callable
 from types import NoneType
 
 import argparse
@@ -27,10 +29,7 @@ class APIConfig:
     request_template:                 dict[str, Any]
     response_path:                    str
     metadata:                         OperationStatus
-
-@dataclass(slots=True)
-class APIConfigBroadcast:
-    
+    custom_req_slot:                  dict[str, any]
 
 # -------------------------------------------------------
 
@@ -152,3 +151,7 @@ def CatalogChecker(model: str) -> APIConfig | Literal[False]:
   elif model not in catalog.model_catalog:
 
       return False
+
+def CatalogPull() -> list[APIConfig]:
+
+  return catalog.model_catalog

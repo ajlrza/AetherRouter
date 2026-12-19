@@ -8,9 +8,16 @@ import asyncio
 
 from aether import (
 
+    APIConfig,
+
     ReadRouterStatus,
     UpdateRouterStatus,
-    CatalogChecker
+
+    CatalogChecker,
+    CatalogPull,
+
+    FallbackCall,
+    ConfigAsk,
 )
 
 STORE_PATH = "/storage/store.json"
@@ -22,10 +29,45 @@ class PromptPayload:
     Key:                    str
     Model:                  str
 
+@dataclass(slots=True)
+class BroadcastModelReply:
+    prompt_reply: str
+
+@dataclass(slots=True)
+class BroadcastConfigReply:
+    config_reply: Literal["GOOD", "RISKY", "NOT GOOD"]
+
 # ------------------------------------------------------------
 
 #WIP
 def Broadcast(func: Callable, tokens_length: int):
+
+    in_mem_catalog: list[APIConfig] = CatalogPull()
+    broadcast_reply: BroadcastModelReply | BroadcastConfigReply = None
+
+    if (len(in_mem_catalog) == 0):
+        print("No model API configs are listed yet, please register a model API config first.")
+        return
+
+    if (func == FallbackCall):
+
+        BroadcastPrepare: dict[str, str] = {
+            config.model: func(
+                config.custom_req_slot if config.custom_req_slot else config.base_url,
+                tokens_length
+                )
+                for config in in_mem_catalog
+            }
+
+    elif (func == ConfigAsk):
+
+        BroadcastPrepare: dict[str, BroadcastConfigReply] = {
+            config.model: func(
+                config.model,
+                tokens_length
+                )
+                for config in in_mem_catalog
+            }        
 
     return  {
         'OPENAI': func('OPENAI', tokens_length),
@@ -49,10 +91,8 @@ async def Route(key: str = None, model: str = None) -> dict[str, any] | Callable
     if isinstance(key, NoneType) and isinstance(model, NoneType):
         
         # Let's see which model can handle instead
-        await UpdateRouterStatus(layer='BROADCAST')
         return Broadcast
     
-            
 async def Router(Payload: PromptPayload) -> dict[str, any]:
 
     RoutedRequest: dict[str, any] | Callable = None

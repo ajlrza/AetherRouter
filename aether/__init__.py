@@ -17,19 +17,16 @@ from catalog_hub.catalog_manager import (
     # CATALOG MANAGEMENT FUNCTIONS
     ModelRegister,
     UpdateModel,
-    CatalogChecker
+    CatalogChecker,
+    CatalogPull
 )
 
 from catalog_hub.catalog import model_catalog
-
-from router_comms import (
-    # ROUTER COMMS FUNCTIONS
-    UpdateRouterStatus,
-    ReadRouterStatus
-)
 
 from router_process import (
     # ROUTER PROCESS FUNCTIONS
     CheckAPI,
     CallAPI,
+    FallbackCall,
+    ConfigAsk
 )
