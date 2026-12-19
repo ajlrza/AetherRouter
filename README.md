@@ -5,6 +5,8 @@
 # AetherRouter
 
 A self-service, personal LLM API router in Python. Bring your own providers: register each model's endpoint, auth, context window and request/response format in a runtime catalog persisted to JSON.
+> For Cloud providers, the router evaluates based on cloud provider status since their internal computation to base against is unknown, so route at your own risk.
+> For HuggingFace provider, the router evaluates it according to the context window (if provided, otherwise just basic ratio using token length) and tokenizer of the model.
 
 > Work in progress.
 
@@ -105,4 +107,17 @@ catalog_manager.py
 catalog_manager.py 
     --manage "update" \
     --url "http://" \
+```
+
+# Sample Router Fallback Call
+
+```python
+{
+    "llama-3.1-8b":     APIConfig(context_window=131_072),  
+    "gemma-2-9b":       APIConfig(context_window=8_192),  
+    "gpt-4o":           APIConfig(context_window=128_000),
+    "claude-haiku-4.5": APIConfig(context_window=200_000),
+    "gemini-3.1-pro":   APIConfig(context_window=1_000_000),
+}
+
 ```

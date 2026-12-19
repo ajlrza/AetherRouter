@@ -11,24 +11,23 @@ import os, orjson
 import catalog
 
 @dataclass(slots=True)
-class OperationStatus:
-    status:                           str
-    last_update:                       int
+class APIMetadata:
+    context_window:                   int | Literal["N/A"]
+    status:                           Literal["UP", "DOWN"]
 
 @dataclass(slots=True)
 class APIConfig:
     base_url:                         str
-    provider_type:                    Literal["HF", "CLOUD"]
     key_env:                          str
+    model:                            str
+    response_path:                    str
+    last_update:                      int
+    metadata:                         APIMetadata
+    provider_type:                    Literal["HF", "CLOUD"]
     auth_header:                      Literal["Authorization"]
     auth_prefix:                      Literal["Bearer"]
     extra_headers:                    dict[str, Any]
-    model:                            str
-    context_window:                   int
-    tier:                             Literal["Free", "Commercial", "Enterprise", "Pro", "Community"] 
     request_template:                 dict[str, Any]
-    response_path:                    str
-    metadata:                         OperationStatus
     custom_req_slot:                  dict[str, any]
 
 # -------------------------------------------------------
@@ -83,15 +82,15 @@ async def UpdateJSON(
 def ModelRegister() -> APIConfig | Literal[False]:
 
   ap = argparse.ArgumentParser()
-  ap.add_argument("--url", type="str")
-  ap.add_argument("--type", type="str", choices=["HF", "CLOUD"])
-  ap.add_argument("--key", type="str")
-  ap.add_argument("--header", type="str")
-  ap.add_argument("--prefix", type="str")
+  ap.add_argument("--url", type=str)
+  ap.add_argument("--type", type=str, choices=["HF", "CLOUD"])
+  ap.add_argument("--key", type=str)
+  ap.add_argument("--header", type=str)
+  ap.add_argument("--prefix", type=str)
   ap.add_argument("--extra_headers", type=dict)
-  ap.add_argument("--model", type="str")
-  ap.add_argument("--window", type="int")
-  ap.add_argument("--output", type="str")
+  ap.add_argument("--model", type=str)
+  ap.add_argument("--window", nargs="?", type=int, default=0)
+  ap.add_argument("--output", type=str)
 
   args = ap.parse_args()
 
@@ -100,14 +99,14 @@ def ModelRegister() -> APIConfig | Literal[False]:
      return False
 
   new_model = APIConfig(
-    base_url=None,
-    provider_type=None,
-    key_env=None,
-    auth_header=None,
+    url=None,
+    type=None,
+    key=None,
+    header=None,
     extra_headers=None,
     model=None,
-    context_window=None,
-    response_path=None
+    window=None,
+    output=None
   )
 
   for arg_name in CONFIG_ARGS:
@@ -120,6 +119,8 @@ def ModelRegister() -> APIConfig | Literal[False]:
       print(f"Warning: {arg_name} contains zero key-value items.")
     elif isinstance(arg_val, int) and arg_val < 1:
       print(f"Warning: {arg_name} cannot be a zero or negative value.")
+    elif (arg_val == "window") and arg_val == 0:
+      setattr(new_model, arg_name, "N/A")
 
     setattr(new_model, arg_name, arg_val)
 
@@ -139,15 +140,15 @@ def ModelRegister() -> APIConfig | Literal[False]:
 def ModelUpdate():
 
   ap = argparse.ArgumentParser()
-  ap.add_argument("--url", nargs="?", type="str")
-  ap.add_argument("--type", nargs="?", type="str", choices=["HF", "CLOUD"])
-  ap.add_argument("--key", nargs="?", type="str")
-  ap.add_argument("--header", nargs="?", type="str")
-  ap.add_argument("--prefix", nargs="?", type="str")
+  ap.add_argument("--url", nargs="?", type=str)
+  ap.add_argument("--type", nargs="?", type=str, choices=["HF", "CLOUD"])
+  ap.add_argument("--key", nargs="?", type=str)
+  ap.add_argument("--header", nargs="?", type=str)
+  ap.add_argument("--prefix", nargs="?", type=str)
   ap.add_argument("--extra_headers", nargs="?", type=dict)
-  ap.add_argument("--model", nargs="?", type="str")
-  ap.add_argument("--window", nargs="?", type="int")
-  ap.add_argument("--output", nargs="?", type="str")
+  ap.add_argument("--model", nargs="?", type=str)
+  ap.add_argument("--window", nargs="?", type=int)
+  ap.add_argument("--output", nargs="?", type=str)
 
   args = ap.parse_args()
 
@@ -201,7 +202,7 @@ def CatalogPull() -> list[APIConfig]:
 if __name__ == "__main__":
   
   ap = argparse.ArgumentParser()
-  ap.add_argument("--manage", type="str", choices=["register", "update"])
+  ap.add_argument("--manage", type=str, choices=["register", "update"])
   args = ap.parse_args()
 
   if (args.manage == "register"):

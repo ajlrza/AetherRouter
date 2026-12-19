@@ -4,6 +4,8 @@ import requests, base64, math
 
 from dataclasses import dataclass
 
+from transformers import AutoTokenizer
+
 from aether import (
     
     CatalogChecker,
@@ -13,13 +15,13 @@ from aether import (
     PromptPayload,
 )
 
-
 @dataclass(slots=True)
 class BroadcastModelReply:
     reply: str
 
 @dataclass(slots=True)
 class BroadcastConfigReply:
+    why: Literal["WINDOW", "STATUS"]
     reply: Literal["GOOD", "RISKY", "NOT GOOD"]
 
 # ------------------------------------------------------------
@@ -62,18 +64,25 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
 
 def FallbackCall(config: APIConfig, token_length: int) -> BroadcastConfigReply:
 
-    if (token_length > config.context_window):
-        return BroadcastConfigReply(reply="NOT GOOD")
+    if (config.metadata.provider_type == "CLOUD"):
+        if config.metadata.status == "UP":
+            return BroadcastConfigReply(why="STATUS", reply="GOOD")
+        elif config.metadata.status == "DOWN":
+            return BroadcastConfigReply(why="STATUS", reply="GOOD")
 
-    window_diff: int = token_length - config.context_window
+    elif (config.metadata.provider_type == "HF"):
+        tokenizer = AutoTokenizer.from_pretrained(config.model)
+        #WIP
+            
+    if (token_length > config.metadata.context_window):
+        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+
+    window_diff: int = token_length - config.metadata.context_window
     window_portion: float = token_length / window_portion
 
     if (window_portion < 0.50):
-        return BroadcastConfigReply(reply="GOOD")
+        return BroadcastConfigReply(why="WINDOW", reply="GOOD")
     elif (window_portion >= 0.50 and window_portion < 0.75):
-        return BroadcastConfigReply(reply="RISKY")
+        return BroadcastConfigReply(why="WINDOW", reply="RISKY")
     elif (window_portion > 0.75):
-        return BroadcastConfigReply(reply="NOT GOOD")
-
-def ConfigAsk(token_length: int):
-    pass
+        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
