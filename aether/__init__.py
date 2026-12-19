@@ -15,8 +15,6 @@ from catalog_hub.catalog_manager import (
     CATALOG_JSON_PATH,
 
     # CATALOG MANAGEMENT FUNCTIONS
-    ModelRegister,
-    UpdateModel,
     CatalogChecker,
     CatalogPull
 )

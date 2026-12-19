@@ -35,8 +35,7 @@ Each model entry holds the values the router needs to serve it plus the endpoint
 
 Under active development. Not all layers are finished.
 
-# Sample API Configuration
-
+# Sample Model API Configures
 
 ### Model Catalog - Python Runtime Memory
 ```python
@@ -80,4 +79,30 @@ Anthropic: APIConfig = APIConfig(
     "response_path": "content.0.text"
   }
 }
+```
+
+# Sample Model API Configuration
+
+### Model Register 
+
+```bash
+catalog_manager.py 
+    --manage "register" \
+    --url "http://" \
+    --type "CLOUD" \
+    --key "abcd" \
+    --header "Authorization" \
+    --prefix "" \
+    --extra_headers {} \
+    --model "Qwen3.5-1B" \
+    --window 500000 \
+    --output choices.0.message.content
+```
+
+### Model Update
+
+```bash
+catalog_manager.py 
+    --manage "update" \
+    --url "http://" \
 ```

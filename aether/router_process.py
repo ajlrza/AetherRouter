@@ -49,8 +49,11 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
     except Exception as e:
         print(e)
 
-def FallbackCall():
+def FallbackCall(token_length: int):
     pass
 
-def ConfigAsk():
+def ConfigAsk(token_length: int):
+
+
+
     pass
