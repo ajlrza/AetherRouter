@@ -29,14 +29,6 @@ class PromptPayload:
     Key:                    str
     Model:                  str
 
-@dataclass(slots=True)
-class BroadcastModelReply:
-    prompt_reply: str
-
-@dataclass(slots=True)
-class BroadcastConfigReply:
-    config_reply: Literal["GOOD", "RISKY", "NOT GOOD"]
-
 # ------------------------------------------------------------
 
 #WIP

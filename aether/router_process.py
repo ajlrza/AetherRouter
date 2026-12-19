@@ -1,13 +1,28 @@
 from typing import Literal
 
-import requests, base64
+import requests, base64, math
+
+from dataclasses import dataclass
 
 from aether import (
+    
     CatalogChecker,
+    CatalogPull,
+
     APIConfig,
     PromptPayload,
-    UpdateRouterStatus,
 )
+
+
+@dataclass(slots=True)
+class BroadcastModelReply:
+    reply: str
+
+@dataclass(slots=True)
+class BroadcastConfigReply:
+    reply: Literal["GOOD", "RISKY", "NOT GOOD"]
+
+# ------------------------------------------------------------
 
 async def CheckConfig(model: str = None) -> Literal['UP', 'DOWN']:
 
@@ -26,8 +41,6 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
 
     try:
 
-        await UpdateRouterStatus(layer='API')
-
         response = requests.get(
                 url=config.base_url, 
                 headers=config.auth_header,
@@ -39,8 +52,6 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
 
         if data.status_code == 200:
 
-            await UpdateRouterStatus(layer='RESPONSE')
-
             encoded_content = data["content"]
             decoded_content = base64.b64decode(encoded_content).decode("utf-8")
             
@@ -49,11 +60,20 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
     except Exception as e:
         print(e)
 
-def FallbackCall(token_length: int):
-    pass
+def FallbackCall(config: APIConfig, token_length: int) -> BroadcastConfigReply:
+
+    if (token_length > config.context_window):
+        return BroadcastConfigReply(reply="NOT GOOD")
+
+    window_diff: int = token_length - config.context_window
+    window_portion: float = token_length / window_portion
+
+    if (window_portion < 0.50):
+        return BroadcastConfigReply(reply="GOOD")
+    elif (window_portion >= 0.50 and window_portion < 0.75):
+        return BroadcastConfigReply(reply="RISKY")
+    elif (window_portion > 0.75):
+        return BroadcastConfigReply(reply="NOT GOOD")
 
 def ConfigAsk(token_length: int):
-
-
-
     pass
