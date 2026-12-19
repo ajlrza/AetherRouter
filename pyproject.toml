@@ -9,7 +9,7 @@ requires-python = ">= 3.8"
 dependencies = [
     "orjson",
     "transformers",
-    "huggingface_hub"
+    "transformers"
 ]
 authors = [
   {name = "Anjelo Laroza", email = "larozaanjelo@gmail.com"},
