@@ -42,49 +42,30 @@ class BroadcastConfigReply:
 #WIP
 def Broadcast(func: Callable, tokens_length: int):
 
+    """
+        Function to pass in broadcast can be anything as long as 
+        it works with the passed token length and evaluates against
+        it. Broadcast is model-agnostic, so no model name is passed
+        here. Callable could return Broadcast__Reply depending on
+        the func's purpose.
+
+    """
+
     in_mem_catalog: list[APIConfig] = CatalogPull()
-    broadcast_reply: BroadcastModelReply | BroadcastConfigReply = None
 
     if (len(in_mem_catalog) == 0):
         print("No model API configs are listed yet, please register a model API config first.")
         return
 
-    if (func == FallbackCall):
+    broadcast_reply = {
+        config.model: func(
+            config,
+            tokens_length
+            )
+            for config in in_mem_catalog
+        }
 
-        BroadcastPrepare: dict[str, str] = {
-            config.model: func(
-                config.custom_req_slot if config.custom_req_slot else config.base_url,
-                tokens_length
-                )
-                for config in in_mem_catalog
-            }
-
-    elif (func == ConfigAsk):
-
-        BroadcastPrepare: dict[str, BroadcastConfigReply] = {
-            config.model: func(
-                config.model,
-                tokens_length
-                )
-                for config in in_mem_catalog
-            }        
-
-    return  {
-        'OPENAI': func('OPENAI', tokens_length),
-        'ANTHROPIC': func('ANTHROPIC', tokens_length), 
-        'GOOGLE': func('GOOGLE', tokens_length),
-        'MISTRAL': func('MISTRAL', tokens_length),
-        'COHERE': func('COHERE', tokens_length),
-        'PERPLEXITY': func('PERPLEXITY', tokens_length),
-        'OPENROUTER': func('OPENROUTER', tokens_length),
-        'GROQ': func('GROQ', tokens_length),
-        'TOGETHER': func('TOGETHER', tokens_length),
-        'HF': func('HF', tokens_length),
-        'DEEPINFRA': func('DEEPINFRA', tokens_length),
-        'AZUREOAI': func('AZUREOAI', tokens_length),
-        'AWS': func('AWS', tokens_length),
-        'VERTEX': func('VERTEX', tokens_length)
-    }
+    return broadcast_reply
     
 async def Route(key: str = None, model: str = None) -> dict[str, any] | Callable:
 
