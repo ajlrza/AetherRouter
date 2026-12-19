@@ -9,6 +9,7 @@ import asyncio
 from aether import (
 
     APIConfig,
+    BroadcastConfigReply,
 
     CallAPI,
 
@@ -16,7 +17,7 @@ from aether import (
     CatalogPull,
 
     FallbackCall,
-==
+
 )
 
 STORE_PATH = "/storage/store.json"
@@ -30,8 +31,20 @@ class PromptPayload:
 
 # ------------------------------------------------------------
 
+def ErrorPrinter(api_response: dict[str, any]) -> None:
+
+    if ("error" in api_response.keys()):
+
+        print("Check errors for possibly necessity of API config update.")
+        print(api_response)
+
+        if api_response["error"] == 401:
+            print("Invalid API key.")
+        elif api_response["error"] == 429:
+            print("Rate limit hit. Slow down!")
+
 #WIP
-def Broadcast(fallback_func: Callable, tokens_length: int = None):
+def Broadcast(fallback_func: Callable, tokens_length: int = None) -> dict[str, BroadcastConfigReply]:
 
     """
         Function to pass in broadcast can be anything as long as 
@@ -50,18 +63,18 @@ def Broadcast(fallback_func: Callable, tokens_length: int = None):
 
     if (tokens_length is None):
 
-        broadcast_reply = {
+        broadcast_response = {
             config.model: fallback_func(
                 config,
                 )
                 for config in in_mem_catalog
             }
         
-        return broadcast_reply
+        return broadcast_response
 
     elif (tokens_length is not None):
 
-        broadcast_reply = {
+        broadcast_response = {
             config.model: fallback_func(
                 config,
                 tokens_length
@@ -69,30 +82,62 @@ def Broadcast(fallback_func: Callable, tokens_length: int = None):
                 for config in in_mem_catalog
             }
         
-        return broadcast_reply
+        return broadcast_response
 
     
-async def Route(key: str = None, model: str = None, payload: PromptPayload = None) -> dict[str, any] | Callable:
+async def Route(key: str = None, model: str = None, payload: PromptPayload = None) -> dict[str | Literal["error"], any] | Callable:
+
+    in_mem_catalog: dict[str, APIConfig] = CatalogPull(mode="dict")
 
     if isinstance(key, NoneType) and isinstance(model, NoneType):
-        broadcast_reply = Broadcast(FallbackCall, payload.Prompt)
+        broadcast_response: dict[str, BroadcastConfigReply] = Broadcast(FallbackCall, payload.Prompt)
+
+        for model, config in broadcast_response.items():
+
+            if config.reply == "NOT GOOD" and config.why == "STATUS":
+                # Try if the API status is working now.
+                api_response = await CallAPI(in_mem_catalog[model], payload)
+
+                ErrorPrinter(api_response)
+
+                if api_response["error"] >= 500:
+                    print(f"Server error ({api_response["error"]}). Try again later.")
+                    in_mem_catalog[model].metadata.status = "DOWN"
+
+            elif config.reply == "GOOD":
+                return CallAPI
+
+        return broadcast_response
 
     elif isinstance(key, str) and isinstance(model, str) and isinstance(payload, PromptPayload):
-        in_mem_catalog: dict[str, APIConfig] = CatalogPull(mode="dict")
 
         if (model in in_mem_catalog.keys()):
-            response = await CallAPI(in_mem_catalog[model], payload)
-            return response
 
-async def Router(Payload: PromptPayload) -> dict[str, any]:
+            if (in_mem_catalog[model].metadata.status == "DOWN"):
+                return {"error": f"{model} is down, either API or the Model."}
+
+            api_response = await CallAPI(in_mem_catalog[model], payload)
+
+            if ("error" in api_response.keys()):
+
+                ErrorPrinter(api_response)
+
+                if api_response["error"] >= 500:
+                    print(f"Server error ({api_response["error"]}). Try again later.")
+                    in_mem_catalog[model].metadata.status = "DOWN"
+                
+            return api_response
+
+async def Router(Payload: PromptPayload) -> dict[str | Literal["error"], any]:
 
     RoutedRequest: dict[str, any] | Callable = None
 
     if (Payload.Prompt):
+
         RoutedRequest: dict[str, any] | Callable = await Route(Payload.Key or None, Payload.Model or None)
 
         if isinstance(RoutedRequest, Callable):
-            BroadcastedRequest = RoutedRequest(Payload)
-
-        if RoutedRequest == 'DOWN':
-            return False
+            broadcasted_response = RoutedRequest(Payload)
+            return broadcasted_response
+        else:
+            return RoutedRequest

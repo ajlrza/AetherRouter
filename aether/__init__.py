@@ -1,7 +1,5 @@
 from router import (
     PromptPayload,
-    RouterStatus,
-    BroadcastReply
 )
 
 from catalog_hub.catalog_manager import (
@@ -25,4 +23,6 @@ from router_process import (
     # ROUTER PROCESS FUNCTIONS
     CallAPI,
     FallbackCall,
+
+    BroadcastConfigReply
 )

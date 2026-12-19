@@ -1,6 +1,8 @@
 from typing import Literal
 
-import requests, base64, math
+import requests, base64
+
+from requests.exceptions import HTTPError
 
 from dataclasses import dataclass
 
@@ -39,16 +41,17 @@ async def CheckConfig(model: str = None) -> Literal['UP', 'DOWN']:
     
     return 'UP'
 
-async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
+async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str | Literal["error"], any]:
 
     try:
 
-        response = requests.get(
+        response = requests.post(
                 url=config.base_url, 
                 headers=config.auth_header,
-                payload=payload.Prompt,
+                json=payload.Prompt,
                 timeout=5,
             )
+        response.raise_for_status()
 
         data: dict[str, any] = response.json()
 
@@ -59,8 +62,13 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
             
             return decoded_content
             
-    except Exception as e:
-        print(e)
+    except HTTPError as err:
+
+        try:
+            code = err.response.status_code
+            return {"error": code}
+        except Exception as e:
+            return {"error": f"{e}"}
 
 def FallbackCall(config: APIConfig, token_length: int = None) -> BroadcastConfigReply:
 
