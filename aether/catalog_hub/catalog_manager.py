@@ -18,57 +18,77 @@ class APIMetadata:
 @dataclass(slots=True)
 class APIConfig:
     base_url:                         str
-    key_env:                          str
     model:                            str
+    key_env:                          str | None = None
+    stream_response_path:             str | None = None
+    auth_prefix:                      str | None = "Bearer"
+    auth_key_name:                    str = "Authorization"
     response_path:                    str
     last_update:                      int
     metadata:                         APIMetadata
-    provider_type:                    Literal["HF", "CLOUD"]
-    auth_header:                      Literal["Authorization"]
-    auth_prefix:                      Literal["Bearer"]
+    provider_type:                    Literal["HF", "CLOUD", "LOCAL"]
     extra_headers:                    dict[str, Any]
     request_template:                 dict[str, Any]
-    custom_req_slot:                  dict[str, any]
-
+    custom_req_slot:                  dict[str, Any]
 # -------------------------------------------------------
+CONFIG_ARGS: set[str] = {
+    "base_url",
+    "model",
+    "response_path",
+    "auth_key_name",
+    "last_update",
+    "context_window",  
+    "provider_type",
+    "metadata",
+    "extra_headers",
+    "request_template",
+    "custom_req_slot",
+    "key_env",
+    "stream_response_path",
+    "auth_prefix",
+}
 
-CONFIG_ARGS: set[str] = (
-  "base_url",
-  "provider_type",
-  "key_env",
-  "auth_header",
-  "auth_prefix",
-  "extra_headers",
-  "model",
-  "context_window",
-  "response_path"
-)
 
 CATALOG_JSON_PATH = "./catalog.json"
 
 # -------------------------------------------------------
 
 async def UpdateJSON(
-    base_url:       str,
-    provider_type:  str,
-    key_env:        str,
-    auth_header:    str,
-    extra_headers:  str,
-    model:          str,
-    context_window: str,
-    response_path:  str
+    base_url: str,
+    model: str,
+    response_path: str,
+    last_update: int,
+    context_window: int,
+    provider_type: Literal["HF", "CLOUD", "LOCAL"],
+    metadata: APIMetadata,
+    extra_headers: dict[str, Any],
+    request_template: dict[str, Any],
+    custom_req_slot: dict[str, Any],
+    auth_key_name: str = "Authorization",
+    key_env: str | None = None,
+    stream_response_path: str | None = None,
+    auth_prefix: str | None = "Bearer",
 ) -> None:
 
     model_config: bytes = orjson.dumps(
-      base_url=base_url,
-      provider_type=provider_type,
-      key_env=key_env,
-      auth_header=auth_header,
-      extra_headers=extra_headers,
-      model=model,
-      context_window=context_window,
-      response_path=response_path
+      {
+        "base_url": base_url,
+        "model": model,
+        "response_path": response_path,
+        "auth_key_name": auth_key_name,
+        "last_update": last_update,
+        "context_window": context_window,
+        "provider_type": provider_type,
+        "metadata": asdict(metadata),
+        "extra_headers": extra_headers,
+        "request_template": request_template,
+        "custom_req_slot": custom_req_slot,
+        "key_env": key_env,
+        "stream_response_path": stream_response_path,
+        "auth_prefix": auth_prefix,
+      }
     )
+
 
     if os.path.exists(CATALOG_JSON_PATH):
         with open(CATALOG_JSON_PATH, 'w', encoding="utf-8") as write_to_catalog:
@@ -81,15 +101,20 @@ async def UpdateJSON(
 
 def ModelRegister() -> APIConfig | Literal[False]:
 
-  ap = argparse.ArgumentParser()
   ap.add_argument("--url", type=str)
-  ap.add_argument("--type", type=str, choices=["HF", "CLOUD"])
-  ap.add_argument("--key", type=str)
-  ap.add_argument("--header", type=str)
-  ap.add_argument("--prefix", type=str)
-  ap.add_argument("--extra_headers", type=dict)
   ap.add_argument("--model", type=str)
+  ap.add_argument("--response_path", type=str)
+  ap.add_argument("--stream_response_path", type=str, default=None)
+  ap.add_argument("--auth_key_name", type=str, default="Authorization")
+  ap.add_argument("--auth_prefix", type=str, default="Bearer")
+  ap.add_argument("--last_update", type=int)
   ap.add_argument("--window", nargs="?", type=int, default=0)
+  ap.add_argument("--type", type=str, choices=["HF", "CLOUD", "LOCAL"])
+  ap.add_argument("--metadata", type=orjson.loads, default={})
+  ap.add_argument("--extra_headers", type=orjson.loads, default={})
+  ap.add_argument("--request_template", type=orjson.loads, default={})
+  ap.add_argument("--custom_req_slot", type=orjson.loads, default={})
+  ap.add_argument("--key", type=str, default=None)
   ap.add_argument("--output", type=str)
 
   args = ap.parse_args()
@@ -141,13 +166,19 @@ def ModelUpdate():
 
   ap = argparse.ArgumentParser()
   ap.add_argument("--url", nargs="?", type=str)
-  ap.add_argument("--type", nargs="?", type=str, choices=["HF", "CLOUD"])
-  ap.add_argument("--key", nargs="?", type=str)
-  ap.add_argument("--header", nargs="?", type=str)
-  ap.add_argument("--prefix", nargs="?", type=str)
-  ap.add_argument("--extra_headers", nargs="?", type=dict)
   ap.add_argument("--model", nargs="?", type=str)
+  ap.add_argument("--response_path", nargs="?", type=str)
+  ap.add_argument("--stream_response_path", nargs="?", type=str)
+  ap.add_argument("--auth_key_name", nargs="?", type=str)
+  ap.add_argument("--auth_prefix", nargs="?", type=str)
+  ap.add_argument("--last_update", nargs="?", type=int)
   ap.add_argument("--window", nargs="?", type=int)
+  ap.add_argument("--type", nargs="?", type=str, choices=["HF", "CLOUD", "LOCAL"])
+  ap.add_argument("--metadata", nargs="?", type=orjson.loads)
+  ap.add_argument("--extra_headers", nargs="?", type=orjson.loads)
+  ap.add_argument("--request_template", nargs="?", type=orjson.loads)
+  ap.add_argument("--custom_req_slot", nargs="?", type=orjson.loads)
+  ap.add_argument("--key", nargs="?", type=str)
   ap.add_argument("--output", nargs="?", type=str)
 
   args = ap.parse_args()

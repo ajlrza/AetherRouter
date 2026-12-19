@@ -23,8 +23,6 @@ from catalog_hub.catalog import model_catalog
 
 from router_process import (
     # ROUTER PROCESS FUNCTIONS
-    CheckAPI,
     CallAPI,
     FallbackCall,
-    ConfigAsk
 )

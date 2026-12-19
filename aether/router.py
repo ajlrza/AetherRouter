@@ -16,7 +16,7 @@ from aether import (
     CatalogPull,
 
     FallbackCall,
-    ConfigAsk,
+==
 )
 
 STORE_PATH = "/storage/store.json"
@@ -31,7 +31,7 @@ class PromptPayload:
 # ------------------------------------------------------------
 
 #WIP
-def Broadcast(func: Callable, tokens_length: int):
+def Broadcast(fallback_func: Callable, tokens_length: int = None):
 
     """
         Function to pass in broadcast can be anything as long as 
@@ -48,20 +48,34 @@ def Broadcast(func: Callable, tokens_length: int):
         print("No model API configs are listed yet, please register a model API config first.")
         return
 
-    broadcast_reply = {
-        config.model: func(
-            config,
-            tokens_length
-            )
-            for config in in_mem_catalog
-        }
+    if (tokens_length is None):
 
-    return broadcast_reply
+        broadcast_reply = {
+            config.model: fallback_func(
+                config,
+                )
+                for config in in_mem_catalog
+            }
+        
+        return broadcast_reply
+
+    elif (tokens_length is not None):
+
+        broadcast_reply = {
+            config.model: fallback_func(
+                config,
+                tokens_length
+                )
+                for config in in_mem_catalog
+            }
+        
+        return broadcast_reply
+
     
 async def Route(key: str = None, model: str = None, payload: PromptPayload = None) -> dict[str, any] | Callable:
 
     if isinstance(key, NoneType) and isinstance(model, NoneType):
-        return Broadcast
+        broadcast_reply = Broadcast(FallbackCall, payload.Prompt)
 
     elif isinstance(key, str) and isinstance(model, str) and isinstance(payload, PromptPayload):
         in_mem_catalog: dict[str, APIConfig] = CatalogPull(mode="dict")

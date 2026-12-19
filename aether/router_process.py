@@ -46,7 +46,7 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
         response = requests.get(
                 url=config.base_url, 
                 headers=config.auth_header,
-                payload=payload,
+                payload=payload.Prompt,
                 timeout=5,
             )
 
@@ -62,7 +62,7 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str, any]:
     except Exception as e:
         print(e)
 
-def FallbackCall(config: APIConfig, token_length: int) -> BroadcastConfigReply:
+def FallbackCall(config: APIConfig, token_length: int = None) -> BroadcastConfigReply:
 
     if (config.metadata.provider_type == "CLOUD"):
         if config.metadata.status == "UP":
@@ -74,7 +74,7 @@ def FallbackCall(config: APIConfig, token_length: int) -> BroadcastConfigReply:
         tokenizer = AutoTokenizer.from_pretrained(config.model)
         #WIP
             
-    if (token_length > config.metadata.context_window):
+    if (token_length is not None and token_length > config.metadata.context_window):
         return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
 
     window_diff: int = token_length - config.metadata.context_window
