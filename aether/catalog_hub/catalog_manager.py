@@ -101,6 +101,8 @@ async def UpdateJSON(
 
 def ModelRegister() -> APIConfig | Literal[False]:
 
+  ap = argparse.ArgumentParser()
+
   ap.add_argument("--url", type=str)
   ap.add_argument("--model", type=str)
   ap.add_argument("--response_path", type=str)
@@ -165,6 +167,7 @@ def ModelRegister() -> APIConfig | Literal[False]:
 def ModelUpdate():
 
   ap = argparse.ArgumentParser()
+
   ap.add_argument("--url", nargs="?", type=str)
   ap.add_argument("--model", nargs="?", type=str)
   ap.add_argument("--response_path", nargs="?", type=str)
