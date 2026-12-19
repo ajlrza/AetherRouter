@@ -10,8 +10,7 @@ from aether import (
 
     APIConfig,
 
-    ReadRouterStatus,
-    UpdateRouterStatus,
+    CallAPI,
 
     CatalogChecker,
     CatalogPull,
@@ -43,7 +42,7 @@ def Broadcast(func: Callable, tokens_length: int):
 
     """
 
-    in_mem_catalog: list[APIConfig] = CatalogPull()
+    in_mem_catalog: list[APIConfig] = CatalogPull(mode="list")
 
     if (len(in_mem_catalog) == 0):
         print("No model API configs are listed yet, please register a model API config first.")
@@ -59,13 +58,18 @@ def Broadcast(func: Callable, tokens_length: int):
 
     return broadcast_reply
     
-async def Route(key: str = None, model: str = None) -> dict[str, any] | Callable:
+async def Route(key: str = None, model: str = None, payload: PromptPayload = None) -> dict[str, any] | Callable:
 
     if isinstance(key, NoneType) and isinstance(model, NoneType):
-        
-        # Let's see which model can handle instead
         return Broadcast
-    
+
+    elif isinstance(key, str) and isinstance(model, str) and isinstance(payload, PromptPayload):
+        in_mem_catalog: dict[str, APIConfig] = CatalogPull(mode="dict")
+
+        if (model in in_mem_catalog.keys()):
+            response = await CallAPI(in_mem_catalog[model], payload)
+            return response
+
 async def Router(Payload: PromptPayload) -> dict[str, any]:
 
     RoutedRequest: dict[str, any] | Callable = None

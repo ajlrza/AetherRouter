@@ -195,9 +195,12 @@ def CatalogChecker(model: str) -> APIConfig | Literal[False]:
 
       return False
 
-def CatalogPull() -> list[APIConfig]:
-
-  return catalog.model_catalog
+def CatalogPull(mode: Literal["list", "dict"]) -> list[APIConfig] | dict[str, APIConfig]:
+  
+  if (mode == "list"):
+    return catalog.model_catalog_list
+  else:
+    return catalog.model_catalog_dict
 
 if __name__ == "__main__":
   
