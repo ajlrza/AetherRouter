@@ -1,8 +1,8 @@
-from router import (
+from aether.router import (
     PromptPayload,
 )
 
-from catalog_hub.catalog_manager import (
+from aether.catalog_hub.catalog_manager import (
 
     # DATACLASS
     OperationStatus,
@@ -17,12 +17,12 @@ from catalog_hub.catalog_manager import (
     CatalogPull
 )
 
-from catalog_hub.catalog import (
+from aether.catalog_hub.catalog import (
     model_api_catalog_list,
     model_api_catalog_dict
 )
 
-from router_process import (
+from aether.router_process import (
     # ROUTER PROCESS FUNCTIONS
     CallAPI,
     FallbackCall,
