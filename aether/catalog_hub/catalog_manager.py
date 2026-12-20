@@ -4,7 +4,7 @@ from typing import Literal, Any
 from collections.abc import Callable
 from types import NoneType
 
-import argparse
+import argparse, datetime
 import os, orjson
 
 # import entire file to access in-memory data in it
@@ -24,16 +24,16 @@ class APIConfig:
     auth_prefix:                      str | None = "Bearer"
     auth_key_name:                    str = "Authorization"
     response_path:                    str
-    last_update:                      int
+    last_update:                      datetime.datetime
     metadata:                         APIMetadata
-    provider_type:                    Literal["HF", "CLOUD", "LOCAL"]
+    provider_type:                    Literal["HF", "CLOUD"]
     extra_headers:                    dict[str, Any]
     request_template:                 dict[str, Any]
     custom_req_slot:                  dict[str, Any]
 # -------------------------------------------------------
 CONFIG_ARGS: set[str] = {
-    "base_url",
     "model",
+    "base_url",
     "response_path",
     "auth_key_name",
     "last_update",
@@ -70,7 +70,7 @@ async def UpdateJSON(
     auth_prefix: str | None = "Bearer",
 ) -> None:
 
-    model_config: bytes = orjson.dumps(
+    model_api_config: bytes = orjson.dumps(
       {
         "base_url": base_url,
         "model": model,
@@ -89,17 +89,16 @@ async def UpdateJSON(
       }
     )
 
-
     if os.path.exists(CATALOG_JSON_PATH):
         with open(CATALOG_JSON_PATH, 'w', encoding="utf-8") as write_to_catalog:
-          write_to_catalog.write(model_config)
+          write_to_catalog.write(model_api_config)
     else:
         with open(CATALOG_JSON_PATH, 'w', encoding="utf-8") as write_new_catalog:
-          write_new_catalog.write(model_config)
+          write_new_catalog.write(model_api_config)
 
     return None
 
-def ModelRegister() -> APIConfig | Literal[False]:
+def ModelAPIRegister() -> APIConfig | Literal[False]:
 
   ap = argparse.ArgumentParser()
 
@@ -111,7 +110,7 @@ def ModelRegister() -> APIConfig | Literal[False]:
   ap.add_argument("--auth_prefix", type=str, default="Bearer")
   ap.add_argument("--last_update", type=int)
   ap.add_argument("--window", nargs="?", type=int, default=0)
-  ap.add_argument("--type", type=str, choices=["HF", "CLOUD", "LOCAL"])
+  ap.add_argument("--type", type=str, choices=["HF", "CLOUD"])
   ap.add_argument("--metadata", type=orjson.loads, default={})
   ap.add_argument("--extra_headers", type=orjson.loads, default={})
   ap.add_argument("--request_template", type=orjson.loads, default={})
@@ -121,11 +120,11 @@ def ModelRegister() -> APIConfig | Literal[False]:
 
   args = ap.parse_args()
 
-  if args.model in catalog.model_catalog:
+  if args.model in catalog.model_api_catalog_dict.keys():
      print("Model already exists.")
      return False
 
-  new_model = APIConfig(
+  api_to_reg = APIConfig(
     url=None,
     type=None,
     key=None,
@@ -146,37 +145,36 @@ def ModelRegister() -> APIConfig | Literal[False]:
       print(f"Warning: {arg_name} contains zero key-value items.")
     elif isinstance(arg_val, int) and arg_val < 1:
       print(f"Warning: {arg_name} cannot be a zero or negative value.")
-    elif (arg_val == "window") and arg_val == 0:
-      setattr(new_model, arg_name, "N/A")
+    elif (arg_val == "context_window") and arg_val == 0:
+      setattr(api_to_reg, arg_name, "N/A")
 
-    setattr(new_model, arg_name, arg_val)
+    setattr(api_to_reg, arg_name, arg_val)
 
-  catalog.model_catalog.append(new_model)
-  setattr(catalog, new_model.model, new_model)
-  UpdateJSON(asdict(new_model))
+  catalog.model_api_catalog_list.append(api_to_reg)
+  setattr(catalog, api_to_reg.model, api_to_reg)
+  UpdateJSON(asdict(api_to_reg))
 
-  if (getattr(catalog, new_model.model)):
-    print("Model successfully registered!")
+  if (getattr(catalog, api_to_reg.model)):
+    print("Model API successfully registered!")
   else:
-    print("Model unsuccessfully registered.")
+    print("Model API did not register.")
     return False
 
-  return new_model
+  return api_to_reg
 
 # maybe same logic as model reg, WIP
-def ModelUpdate():
+def ModelAPIUpdate():
 
   ap = argparse.ArgumentParser()
 
   ap.add_argument("--url", nargs="?", type=str)
-  ap.add_argument("--model", nargs="?", type=str)
+  ap.add_argument("--model", type=str)
   ap.add_argument("--response_path", nargs="?", type=str)
   ap.add_argument("--stream_response_path", nargs="?", type=str)
   ap.add_argument("--auth_key_name", nargs="?", type=str)
   ap.add_argument("--auth_prefix", nargs="?", type=str)
-  ap.add_argument("--last_update", nargs="?", type=int)
   ap.add_argument("--window", nargs="?", type=int)
-  ap.add_argument("--type", nargs="?", type=str, choices=["HF", "CLOUD", "LOCAL"])
+  ap.add_argument("--type", nargs="?", type=str, choices=["HF", "CLOUD"])
   ap.add_argument("--metadata", nargs="?", type=orjson.loads)
   ap.add_argument("--extra_headers", nargs="?", type=orjson.loads)
   ap.add_argument("--request_template", nargs="?", type=orjson.loads)
@@ -186,9 +184,11 @@ def ModelUpdate():
 
   args = ap.parse_args()
 
-  if args.model not in catalog.model_catalog:
+  if args.model not in catalog.model_api_catalog_dict.keys():
      print("Model does not exists.")
      return False
+  
+  api_to_upd: APIConfig = None
 
   for arg_name in CONFIG_ARGS:
 
@@ -201,40 +201,40 @@ def ModelUpdate():
     elif isinstance(arg_val, int) and arg_val < 1:
       print(f"Warning: {arg_name} cannot be a zero or negative value.")
 
-    getattr(new_model, arg_name, arg_val)
+    if arg_name == 'model':
+       api_to_upd: APIConfig = getattr(catalog, api_to_upd)
 
-  catalog.model_catalog.append(new_model)
-  setattr(catalog, new_model.model, new_model)
-  UpdateJSON(asdict(new_model))
+    setattr(api_to_upd, arg_name, arg_val)
 
-  if (getattr(catalog, new_model.model)):
-    print("Model successfully registered!")
+  catalog.model_api_catalog_list.append(api_to_upd)
+  setattr(catalog, api_to_upd.model, api_to_upd)
+  UpdateJSON(asdict(api_to_upd))
+
+  if (getattr(catalog, api_to_upd)):
+    print("Model API successfully updated!")
   else:
-    print("Model unsuccessfully registered.")
+    print("Model API did not update.")
     return False
-
-  return new_model
     
+def CatalogChecker(model_name: str) -> APIConfig | Literal[False]:
 
-def CatalogChecker(model: str) -> APIConfig | Literal[False]:
-
-  if model in catalog.model_catalog:
+  if model_name in catalog.model_api_catalog_list:
 
       # Checks the actual python code file
-      provider_metadata = getattr(catalog, model, None) 
+      provider_metadata = getattr(catalog, model_name, None) 
 
       return provider_metadata
 
-  elif model not in catalog.model_catalog:
+  elif model_name not in catalog.model_api_catalog_list:
 
       return False
 
 def CatalogPull(mode: Literal["list", "dict"]) -> list[APIConfig] | dict[str, APIConfig]:
   
   if (mode == "list"):
-    return catalog.model_catalog_list
+    return catalog.model_api_catalog_list
   else:
-    return catalog.model_catalog_dict
+    return catalog.model_api_catalog_dict
 
 if __name__ == "__main__":
   
@@ -243,6 +243,6 @@ if __name__ == "__main__":
   args = ap.parse_args()
 
   if (args.manage == "register"):
-     ModelRegister()
+     ModelAPIRegister()
   elif (args.manage == "update"):
-     ModelUpdate()
+     ModelAPIUpdate()

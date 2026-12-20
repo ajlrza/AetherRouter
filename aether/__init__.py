@@ -17,7 +17,10 @@ from catalog_hub.catalog_manager import (
     CatalogPull
 )
 
-from catalog_hub.catalog import model_catalog
+from catalog_hub.catalog import (
+    model_api_catalog_list,
+    model_api_catalog_dict
+)
 
 from router_process import (
     # ROUTER PROCESS FUNCTIONS

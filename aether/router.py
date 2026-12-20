@@ -4,7 +4,7 @@ from types import Any, NoneType
 from dataclasses import dataclass
 from collections.abc import Callable
 
-import asyncio
+import asyncio, datetime
 
 from aether import (
 
@@ -12,10 +12,7 @@ from aether import (
     BroadcastConfigReply,
 
     CallAPI,
-
-    CatalogChecker,
     CatalogPull,
-
     FallbackCall,
 
 )
@@ -24,10 +21,10 @@ STORE_PATH = "/storage/store.json"
 
 @dataclass(slots=True)
 class PromptPayload:
-    Prompt:                 str
-    Metadata:               str
-    Key:                    str
-    Model:                  str
+    Payload:                dict[str, any]
+    Metadata:               dict[str, any]
+    Key:                    str | NoneType
+    Model:                  str 
 
 # ------------------------------------------------------------
 
@@ -50,7 +47,7 @@ def Broadcast(fallback_func: Callable, tokens_length: int = None) -> dict[str, B
         Function to pass in broadcast can be anything as long as 
         it works with the passed token length and evaluates against
         it. Broadcast is model-agnostic, so no model name is passed
-        here. Callable could return Broadcast__Reply depending on
+        here. Callable could return Broadcast___Reply depending on
         the func's purpose.
 
     """
@@ -128,16 +125,29 @@ async def Route(key: str = None, model: str = None, payload: PromptPayload = Non
                 
             return api_response
 
-async def Router(Payload: PromptPayload) -> dict[str | Literal["error"], any]:
+async def Router(Payload: dict[str, any], Model: str, Key: str = None) -> dict[str | Literal["error"], any]:
+
+    payload = PromptPayload(
+        Payload=Payload,
+        Metadata={'Datetime': datetime.datetime},
+        Key=Key,
+        Model=Model
+    )
 
     RoutedRequest: dict[str, any] | Callable = None
 
-    if (Payload.Prompt):
+    if (len(payload.Payload.items()) == 0):
+        print("Empty payload object.")
+        return {"error": "Empty payload object."}
 
-        RoutedRequest: dict[str, any] | Callable = await Route(Payload.Key or None, Payload.Model or None)
+    RoutedRequest: dict[str, any] | Callable = await Route(
+        payload.Key or None, 
+        payload.Model or None, 
+        payload
+    )
 
-        if isinstance(RoutedRequest, Callable):
-            broadcasted_response = RoutedRequest(Payload)
-            return broadcasted_response
-        else:
-            return RoutedRequest
+    if isinstance(RoutedRequest, Callable):
+        broadcasted_response = RoutedRequest(Payload)
+        return broadcasted_response
+    else:
+        return RoutedRequest
