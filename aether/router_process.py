@@ -6,7 +6,7 @@ from requests.exceptions import HTTPError
 
 from dataclasses import dataclass
 
-from transformers import AutoTokenizer
+from transformers import AutoTokenizer, GenerationConfig
 
 from aether.catalog_hub.catalog_manager import (
     
@@ -70,7 +70,7 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str | Liter
         except Exception as e:
             return {"error": f"{e}"}
 
-def FallbackCall(config: APIConfig, token_length: int = None) -> BroadcastConfigReply:
+def FallbackCall(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
 
     if (config.metadata.provider_type == "CLOUD"):
         if config.metadata.status == "UP":
@@ -79,18 +79,39 @@ def FallbackCall(config: APIConfig, token_length: int = None) -> BroadcastConfig
             return BroadcastConfigReply(why="STATUS", reply="GOOD")
 
     elif (config.metadata.provider_type == "HF"):
-        tokenizer = AutoTokenizer.from_pretrained(config.model)
-        #WIP
-            
-    if (token_length is not None and token_length > config.metadata.context_window):
-        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+        max_new_tokens = None
+        input_tokens = None
 
-    window_diff: int = token_length - config.metadata.context_window
-    window_portion: float = token_length / window_portion
+        try:
+            gen_config = GenerationConfig.from_pretrained(config.model)
+            max_new_tokens = gen_config.max_new_tokens or None
 
-    if (window_portion < 0.50):
-        return BroadcastConfigReply(why="WINDOW", reply="GOOD")
-    elif (window_portion >= 0.50 and window_portion < 0.75):
-        return BroadcastConfigReply(why="WINDOW", reply="RISKY")
-    elif (window_portion > 0.75):
-        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+            if (max_new_tokens is None):
+                tokenizer = AutoTokenizer.from_pretrained(config.model)
+                input_tokens = tokenizer.apply_chat_template(
+                    messages=prompt.Payload,
+                    tokenize=True,
+                    add_generation_prompt=True,
+                    return_dict=False
+                )
+
+        except OSError:
+
+            tokenizer = AutoTokenizer.from_pretrained(config.model)
+            input_tokens = tokenizer.apply_chat_template(
+                messages=prompt.Payload,
+                tokenize=True,
+                add_generation_prompt=True,
+                return_dict=False
+            )
+
+        window_ratio = ((input_tokens or 0) + (max_new_tokens or 0)) / config.metadata.context_window
+        print(f"Context window: {config.metadata.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
+                
+        if window_ratio < 0.50:
+            return BroadcastConfigReply(why="WINDOW", reply="GOOD")
+        elif window_ratio < 0.75:
+            return BroadcastConfigReply(why="WINDOW", reply="RISKY")
+        else:
+            return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+        
