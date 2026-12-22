@@ -4,7 +4,7 @@
 
 # AetherRouter
 
-A self-service, lightweight router and gateway for HuggingFace-based LLMs. Register each model's config, context window in a runtime catalog persisted to JSON. The gateway then evaluates inference inputs according to the context window (if provided, otherwise just generated from AutoConfig and GenerationConfig classes) and tokenizer of the model.
+A self-service, lightweight router and gateway for HuggingFace-based LLMs. Register each model's config, context window in a GPU-managed runtime catalog persisted to JSON.
 
 > Work in progress.
 
