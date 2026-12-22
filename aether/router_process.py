@@ -22,7 +22,6 @@ class BroadcastModelReply:
 
 @dataclass(slots=True)
 class BroadcastConfigReply:
-    why: Literal["WINDOW", "STATUS"]
     reply: Literal["GOOD", "RISKY", "NOT GOOD"]
 
 # ------------------------------------------------------------

@@ -7,12 +7,14 @@ import os
 import orjson
 
 from aether.catalog_hub import catalog
+from transformers import DynamicCache
 
 
 @dataclass(slots=True)
 class ModelConfig:
     model: str
     last_update: datetime.datetime | int
+    kv_cache_cpu: dict[str, Any]
 
 
 CONFIG_ARGS: set[str] = {
