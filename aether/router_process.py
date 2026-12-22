@@ -8,14 +8,14 @@ from dataclasses import dataclass
 
 from transformers import AutoTokenizer
 
-from aether import (
+from aether.catalog_hub.catalog_manager import (
     
     CatalogChecker,
     CatalogPull,
-
     APIConfig,
-    PromptPayload,
 )
+
+from aether.router import PromptPayload
 
 @dataclass(slots=True)
 class BroadcastModelReply:
