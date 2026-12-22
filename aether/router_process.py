@@ -11,7 +11,6 @@ from transformers import AutoTokenizer, GenerationConfig
 from aether.catalog_hub.catalog_manager import (
     
     CatalogChecker,
-    CatalogPull,
     APIConfig,
 )
 
@@ -72,31 +71,14 @@ async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str | Liter
 
 def FallbackCall(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
 
-    if (config.metadata.provider_type == "CLOUD"):
-        if config.metadata.status == "UP":
-            return BroadcastConfigReply(why="STATUS", reply="GOOD")
-        elif config.metadata.status == "DOWN":
-            return BroadcastConfigReply(why="STATUS", reply="GOOD")
+    max_new_tokens = None
+    input_tokens = None
 
-    elif (config.metadata.provider_type == "HF"):
-        max_new_tokens = None
-        input_tokens = None
+    try:
+        gen_config = GenerationConfig.from_pretrained(config.model)
+        max_new_tokens = gen_config.max_new_tokens or None
 
-        try:
-            gen_config = GenerationConfig.from_pretrained(config.model)
-            max_new_tokens = gen_config.max_new_tokens or None
-
-            if (max_new_tokens is None):
-                tokenizer = AutoTokenizer.from_pretrained(config.model)
-                input_tokens = tokenizer.apply_chat_template(
-                    messages=prompt.Payload,
-                    tokenize=True,
-                    add_generation_prompt=True,
-                    return_dict=False
-                )
-
-        except OSError:
-
+        if (max_new_tokens is None):
             tokenizer = AutoTokenizer.from_pretrained(config.model)
             input_tokens = tokenizer.apply_chat_template(
                 messages=prompt.Payload,
@@ -105,13 +87,23 @@ def FallbackCall(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigRep
                 return_dict=False
             )
 
-        window_ratio = ((input_tokens or 0) + (max_new_tokens or 0)) / config.metadata.context_window
-        print(f"Context window: {config.metadata.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
-                
-        if window_ratio < 0.50:
-            return BroadcastConfigReply(why="WINDOW", reply="GOOD")
-        elif window_ratio < 0.75:
-            return BroadcastConfigReply(why="WINDOW", reply="RISKY")
-        else:
-            return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+    except OSError:
+
+        tokenizer = AutoTokenizer.from_pretrained(config.model)
+        input_tokens = tokenizer.apply_chat_template(
+            messages=prompt.Payload,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_dict=False
+        )
+
+    window_ratio = ((input_tokens or 0) + (max_new_tokens or 0)) / config.metadata.context_window
+    print(f"Context window: {config.metadata.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
+            
+    if window_ratio < 0.50:
+        return BroadcastConfigReply(why="WINDOW", reply="GOOD")
+    elif window_ratio < 0.75:
+        return BroadcastConfigReply(why="WINDOW", reply="RISKY")
+    else:
+        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
         
