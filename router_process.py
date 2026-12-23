@@ -2,9 +2,11 @@ from typing import Literal
 
 from dataclasses import dataclass
 
+import torch
+
 from transformers import AutoTokenizer, GenerationConfig
 
-from catalog_hub.catalog_manager import APIConfig
+from catalog_manager import APIConfig
 
 from router import PromptPayload
 
@@ -46,7 +48,7 @@ def _memory_cleaner(to_clean: list) -> None:
 
     return
 
-async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple(PreTrainedModel, TokenizerBackend) | dict[str | Literal["error", any] | None:
+async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend] | dict[str | Literal["error"], any] | None:
 
     if (config.model in catalog.model_api_dict):
         print("Model is already in memory")

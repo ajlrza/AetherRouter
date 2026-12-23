@@ -6,14 +6,15 @@ import datetime
 import os
 import orjson
 
-from aether.catalog_hub import catalog
+from . import catalog
 from transformers import DynamicCache
 
 
 @dataclass(slots=True)
 class ModelConfig:
     model: str
-    last_update: datetime.datetime | int
+    context_window: int
+    last_update: datetime.datetime | str
     kv_cache_cpu: dict[str, Any]
 
 
@@ -53,16 +54,16 @@ def _build_parser(is_update: bool = False) -> argparse.ArgumentParser:
     nargs = "?" if is_update else None
 
     ap.add_argument("--model", dest="model", type=str, required=True)
-    ap.add_argument("--last_update", dest="last_update", nargs=nargs, type=int, default=int(datetime.datetime.now().timestamp()))
+    ap.add_argument("--last_update", dest="last_update", nargs=nargs, type=str, default=str(int(datetime.datetime.now().timestamp())))
     ap.add_argument("--window", dest="context_window", nargs=nargs, type=int, default=0)
 
     return ap
 
-def ModelAPIRegister(remaining_argv: list[str] | None = None) -> None | Literal[False]:
+def ModelAPIRegister(arg_vals: list[str] | None = None) -> None | Literal[False]:
     ap = _build_parser(is_update=False)
-    args = ap.parse_args(remaining_argv)
+    args = ap.parse_args(arg_vals)
 
-    if args.model in catalog.model_api_catalog_dict:
+    if args.model in catalog.model_config_catalog_dict:
         print("Model API already exists.")
         return False
 
@@ -100,16 +101,15 @@ def ModelAPIRegister(remaining_argv: list[str] | None = None) -> None | Literal[
     print("Model Configuration successfully registered.")
     return config_to_reg
 
-
-def ModelAPIUpdate(remaining_argv: list[str] | None = None) -> None | Literal[False]:
+def ModelAPIUpdate(arg_vals: list[str] | None = None) -> None | Literal[False]:
     ap = _build_parser(is_update=True)
-    args = ap.parse_args(remaining_argv)
+    args = ap.parse_args(arg_vals)
 
-    if args.model not in catalog.model_config_api_catalog_dict:
+    if args.model not in catalog.model_config_catalog_dict:
         print("Model does not exist.")
         return False
 
-    config_to_upd: ModelConfig = catalog.model_config_api_catalog_dict[args.model]
+    config_to_upd: ModelConfig = catalog.model_config_catalog_dict[args.model]
 
     for arg_name in CONFIG_ARGS:
 
@@ -132,7 +132,7 @@ def ModelAPIUpdate(remaining_argv: list[str] | None = None) -> None | Literal[Fa
     if args.context_window is not None:
         config_to_upd.context_window = "N/A" if args.context_window < 1 else args.context_window
 
-    catalog.model_api_catalog_dict[config_to_upd.model] = config_to_upd
+    catalog.model_config_catalog_dict[config_to_upd.model] = config_to_upd
     setattr(catalog, config_to_upd.model, config_to_upd)
     UpdateJSON(config_to_upd)
 
@@ -141,15 +141,15 @@ def ModelAPIUpdate(remaining_argv: list[str] | None = None) -> None | Literal[Fa
 
 
 def CatalogChecker(model_name: str) -> ModelConfig | Literal[False]:
-    if model_name in catalog.model_config_api_catalog_dict:
-        return catalog.model_config_api_catalog_dict[model_name]
+    if model_name in catalog.model_config_catalog_dict:
+        return catalog.model_config_catalog_dict[model_name]
     return False
 
 
 def CatalogPull(mode: Literal["list", "dict"]) -> list[ModelConfig] | dict[str, ModelConfig]:
     if mode == "list":
-        return catalog.model_config_api_catalog_list
-    return catalog.model_config_api_catalog_dict
+        return catalog.model_config_catalog_list
+    return catalog.model_config_catalog_dict
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from router_process import (
     Fallback,
 )
 
-from catalog_hub.catalog_manager import (
+from catalog_manager import (
     ModelConfig,
     CatalogPull
 )
@@ -73,8 +73,8 @@ async def Route(model: str = None, payload: PromptPayload = None) -> dict[str | 
 
     in_mem_catalog: dict[str, ModelConfig] = CatalogPull(mode="dict")
 
-    if isinstance(key, NoneType) and isinstance(model, NoneType):
-        broadcast_response: dict[str, BroadcastConfigReply] = Broadcast(FallbackCall, payload.Prompt)
+    if isinstance(model, NoneType):
+        broadcast_response: dict[str, BroadcastConfigReply] = Broadcast(Fallback, payload.Payload)
 
         for model, config in broadcast_response.items():
 
