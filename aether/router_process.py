@@ -67,36 +67,20 @@ async def CheckConfig(model: str = None) -> Literal['UP', 'DOWN']:
     
     return 'UP'
 
-async def CallAPI(config: APIConfig, payload: PromptPayload) -> dict[str | Literal["error"], any]:
+async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple(PreTrainedModel, TokenizerBackend) | dict[str | Literal["error", any] | None:
 
-    try:
+    if (config.model in catalog.model_api_dict):
+        print("Model is already in memory")
+        return
 
-        response = requests.post(
-                url=config.base_url, 
-                headers=config.auth_header,
-                json=payload.Prompt,
-                timeout=5,
-            )
-        response.raise_for_status()
+   # Check current CPU RAM first & GPU VRAM b4 allowing a load
+    
+    model = AutoModel.from_pretrained(config.model)
+    tokenizer = AutoModel.from_pretrained(config.model)
 
-        data: dict[str, any] = response.json()
+    return (model, tokenizer)
 
-        if data.status_code == 200:
-
-            encoded_content = data["content"]
-            decoded_content = base64.b64decode(encoded_content).decode("utf-8")
-            
-            return decoded_content
-            
-    except HTTPError as err:
-
-        try:
-            code = err.response.status_code
-            return {"error": code}
-        except Exception as e:
-            return {"error": f"{e}"}
-
-def FallbackCall(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
+def Fallback(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
 
     max_new_tokens = None
     input_tokens = None
