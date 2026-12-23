@@ -1,20 +1,12 @@
 from typing import Literal
 
-import requests, base64
-
-from requests.exceptions import HTTPError
-
 from dataclasses import dataclass
 
 from transformers import AutoTokenizer, GenerationConfig
 
-from aether.catalog_hub.catalog_manager import (
-    
-    CatalogChecker,
-    APIConfig,
-)
+from catalog_hub.catalog_manager import APIConfig
 
-from aether.router import PromptPayload
+from router import PromptPayload
 
 @dataclass(slots=True)
 class BroadcastModelReply:
@@ -53,19 +45,6 @@ def _memory_cleaner(to_clean: list) -> None:
         print(f"Memory Reserved    : {to_gb(reserved):.2f} GB\n")
 
     return
-
-async def CheckConfig(model: str = None) -> Literal['UP', 'DOWN']:
-
-    # Checks the actual python code file
-    config = CatalogChecker(model)
-
-    if config.metadata.last_update  > 365:
-        print("Potentially depracated AI API and Model, use at own risk.")
-
-    if (config.metadata.status == 'DOWN'):
-        return 'DOWN'
-    
-    return 'UP'
 
 async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple(PreTrainedModel, TokenizerBackend) | dict[str | Literal["error", any] | None:
 
@@ -112,8 +91,8 @@ def Fallback(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
     print(f"Context window: {config.metadata.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
             
     if window_ratio < 0.50:
-        return BroadcastConfigReply(why="WINDOW", reply="GOOD")
-    elif window_ratio < 0.75:
-        return BroadcastConfigReply(why="WINDOW", reply="RISKY")
-    else:
-        return BroadcastConfigReply(why="WINDOW", reply="NOT GOOD")
+        return BroadcastConfigReply(reply="GOOD")
+    elif window_ratio < 0.75 and window_ratio > 0.50:
+        return BroadcastConfigReply(reply="RISKY")
+    elif window_ratio > 0.75:
+        return BroadcastConfigReply(reply="NOT GOOD")
