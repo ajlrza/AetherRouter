@@ -1,8 +1,4 @@
-<p align="center">
-  <img width="200" height="200" alt="Repository Logo" src="https://github.com/user-attachments/assets/4b14ebf1-be54-49e6-98d6-e60c24964e99" />
-</p>
-
-# AetherRouter
+# hf-personal-gateway
 
 A self-service, lightweight router and gateway for HuggingFace-based LLMs. Register each model's config, context window in a GPU-managed runtime catalog persisted to JSON.
 
