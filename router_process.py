@@ -6,7 +6,8 @@ import torch
 
 from transformers import AutoTokenizer, GenerationConfig
 
-from catalog_manager import APIConfig
+import catalog
+from catalog_manager import ModelConfig
 
 from router import PromptPayload
 
@@ -48,9 +49,9 @@ def _memory_cleaner(to_clean: list) -> None:
 
     return
 
-async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend] | dict[str | Literal["error"], any] | None:
+async def LoadModel(config: ModelConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend] | dict[str | Literal["error"], any] | None:
 
-    if (config.model in catalog.model_api_dict):
+    if (config.model in catalog.model_config_catalog_dict):
         print("Model is already in memory")
         return
 
@@ -61,7 +62,7 @@ async def LoadModel(config: APIConfig, payload: PromptPayload) -> tuple[PreTrain
 
     return (model, tokenizer)
 
-def Fallback(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
+def Fallback(config: ModelConfig, prompt: PromptPayload) -> BroadcastConfigReply:
 
     max_new_tokens = None
     input_tokens = None
@@ -89,8 +90,8 @@ def Fallback(config: APIConfig, prompt: PromptPayload) -> BroadcastConfigReply:
             return_dict=False
         )
 
-    window_ratio = ((input_tokens or 0) + (max_new_tokens or 0)) / config.metadata.context_window
-    print(f"Context window: {config.metadata.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
+    window_ratio = ((input_tokens or 0) + (max_new_tokens or 0)) / config.context_window
+    print(f"Context window: {config.context_window}, Output budget: {max_new_tokens if max_new_tokens else input_tokens}")
             
     if window_ratio < 0.50:
         return BroadcastConfigReply(reply="GOOD")
