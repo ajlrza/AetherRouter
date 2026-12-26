@@ -4,14 +4,21 @@ from dataclasses import dataclass
 
 import torch
 
+from typing import Literal
+
 from multiprocessing import Pool
 
-from transformers import AutoTokenizer, GenerationConfig
+from transformers import AutoTokenizer, GenerationConfig, DynamicCache
 
 import catalog
+
 from catalog_manager import ModelConfig
 
-from router import PromptPayload
+from gateway import PromptPayload
+
+from collections.abc import Callable
+
+from functools import partial
 
 @dataclass(slots=True)
 class BroadcastModelReply:
@@ -28,13 +35,16 @@ class GPUStat:
 @dataclass(slots=True)
 class GPUSumm:
     mean_router_gpu_util: int 
-    max_router_gpu_util: int
+    max_router_gpu_util: tuple[str, int]
 
 gpu_devices: dict[str, GPUStat] = {}
-gpu_util_sum: GPUSumm = GPUSumm(
+gpu_util_summ: GPUSumm = GPUSumm(
     mean_router_gpu_util=0, 
     max_router_gpu_util=0
 )
+
+auto_flag = False
+offload_flag = False
 
 # ------------------------------------------------------------
 
@@ -50,19 +60,22 @@ def _memory_cleaner(to_clean: list) -> None:
 
     return
 
-def _gpu_manage(prev_gpu_summ: GPUSumm, gpu_summ: GPUSumm):
+def _gpu_manage(prev_gpu_summ: GPUSumm, gpu_summ: GPUSumm) -> None:
 
     if (prev_gpu_summ.mean_router_gpu_util < gpu_summ.mean_router_gpu_util):
-        pass
+        print("The mean GPU usage is higher than usual, switching to auto device..")
+        auto_flag = True
         
-    elif (prev_gpu_summ.max_router_gpu_util < gpu_summ.max_router_gpu_util):
-        pass
+    elif (prev_gpu_summ.max_router_gpu_util < gpu_summ.max_router_gpu_util[1]):
+       print("The max GPU usage is higher than usual, offloading..")
+       offload_flag = True
 
+    return      
 
-def _gpu_check(config: ModelConfig):
+def _gpu_check(config: ModelConfig) -> None:
 
-    global GPUSumm
-    prev_gpu_summ = GPUSumm
+    global gpu_util_summ
+    prev_gpu_util_summ = gpu_util_summ
 
     gpu_mem_utils = []
 
@@ -83,27 +96,51 @@ def _gpu_check(config: ModelConfig):
         allocated: int = torch.cuda.memory_allocated(i)
         reserved: int = torch.cuda.memory_reserved(i)
 
-        gpu_devices[device_name].
-        
+        gpu_devices[device_name].router_gpu_util = used_mem
 
         gpu_mem_utils.append(used_mem)
 
-    util_stat.max_router_gpu_util = max(gpu_mem_utils)
-    util_stat.mean_router_gpu_util = sum(gpu_mem_utils) / len(gpu_mem_utils)
-    _gpu_manage(prev_util_stat, util_stat)
+    gpu_util_summ.max_router_gpu_util = max(gpu_util_summ)
+    gpu_util_summ.mean_router_gpu_util = sum(gpu_util_summ) / len(gpu_util_summ)
 
-async def LoadModel(config: ModelConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend] | dict[str | Literal["error"], any] | None:
+    return _gpu_manage(prev_gpu_util_summ, gpu_util_summ)
 
-    gpu_util = _gpu_check(config, )
+def GenerateWrapper(model: AutoModel, inputs: dict, batch=False):
+
+    _gpu_check()
+
+    if (batch):
+
+        if __name__ == "__main__":
+
+            generate_fn = partial(
+                model.generate(
+                    cache_implementation = "offloaded" if offload_flag else None
+                )
+            )
+
+            with Pool as p:
+               # List decode soon
+               p.map(generate_fn, **inputs)
+
+    # Decode soon
+    model.generate(
+        **inputs,
+        cache_implementation = "offloaded" if offload_flag else None
+    )
+
+def LoadModel(config: ModelConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend]:
 
     if (config.model in catalog.model_config_catalog_dict):
         print("Model is already in memory")
         return
 
-   # Check current CPU RAM first & GPU VRAM b4 allowing a load
-    
-    model = AutoModel.from_pretrained(config.model)
-    tokenizer = AutoModel.from_pretrained(config.model)
+   # Check current CPU RAM first & GPU VRAM b4 a load
+
+    _gpu_check(config)
+
+    model: AutoModel = AutoModel.from_pretrained(config.model, device="auto" if auto_flag else "cuda:0")
+    tokenizer: AutoTokenizer = AutoTokenizer.from_pretrained(config.model)
 
     return (model, tokenizer)
 
@@ -144,8 +181,3 @@ def Fallback(config: ModelConfig, prompt: PromptPayload) -> BroadcastConfigReply
         return BroadcastConfigReply(reply="RISKY")
     elif window_ratio > 0.75:
         return BroadcastConfigReply(reply="NOT GOOD")
-
-
-def Batch(config: ModelConfig, prompt: list[PromptPayload]):
-
-    with Pool as p:

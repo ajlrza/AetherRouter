@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import datetime
 
-from router_process import (
+from gateway_process import (
     BroadcastConfigReply,
     GPUStat,
     LoadModel,
@@ -87,19 +87,19 @@ async def Route(model: str = None, payload: PromptPayload = None) -> dict[str | 
 
         return broadcast_response
 
-async def Router(Payload: dict[str, any], Model: str) -> dict[str | Literal["error"], any]:
+async def Router(model: str, payload: dict[str, any]) -> dict[str | Literal["error"], any]:
 
-    payload = PromptPayload(
-        Payload=Payload,
+    if (len(payload.items()) == 0):
+        print("Empty payload object.")
+        return {"error": "Empty payload object."}
+
+    wrapped_payload = PromptPayload(
+        Payload=payload,
         Metadata={'Datetime': datetime.datetime},
-        Model=Model
+        Model=model
     )
 
     RoutedRequest: dict[str, any] | Callable = None
-
-    if (len(payload.Payload.items()) == 0):
-        print("Empty payload object.")
-        return {"error": "Empty payload object."}
 
     RoutedRequest: dict[str, any] | Callable = await Route(
         payload.Model or None, 
@@ -107,7 +107,7 @@ async def Router(Payload: dict[str, any], Model: str) -> dict[str | Literal["err
     )
 
     if isinstance(RoutedRequest, Callable):
-        broadcasted_response = RoutedRequest(Payload)
+        broadcasted_response = RoutedRequest(wrapped_payload)
         return broadcasted_response
     else:
         return RoutedRequest

@@ -7,7 +7,6 @@ import os
 import orjson
 
 from . import catalog
-from transformers import DynamicCache
 
 
 @dataclass(slots=True)
@@ -15,7 +14,6 @@ class ModelConfig:
     model: str
     context_window: int
     last_update: datetime.datetime | str
-    kv_cache_cpu: dict[str, Any]
 
 
 CONFIG_ARGS: set[str] = {
