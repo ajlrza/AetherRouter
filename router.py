@@ -8,6 +8,7 @@ import datetime
 
 from router_process import (
     BroadcastConfigReply,
+    GPUStat,
     LoadModel,
     Fallback,
 )
@@ -86,7 +87,7 @@ async def Route(model: str = None, payload: PromptPayload = None) -> dict[str | 
 
         return broadcast_response
 
-async def Router(Payload: dict[str, any], Model: str) -> dict[str | Literal["error"] any]:
+async def Router(Payload: dict[str, any], Model: str) -> dict[str | Literal["error"], any]:
 
     payload = PromptPayload(
         Payload=Payload,

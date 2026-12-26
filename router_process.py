@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import torch
 
+from multiprocessing import Pool
+
 from transformers import AutoTokenizer, GenerationConfig
 
 import catalog
@@ -19,6 +21,21 @@ class BroadcastModelReply:
 class BroadcastConfigReply:
     reply: Literal["GOOD", "RISKY", "NOT GOOD"]
 
+@dataclass(slots=True)
+class GPUStat:
+    router_gpu_util: int
+
+@dataclass(slots=True)
+class GPUSumm:
+    mean_router_gpu_util: int 
+    max_router_gpu_util: int
+
+gpu_devices: dict[str, GPUStat] = {}
+gpu_util_sum: GPUSumm = GPUSumm(
+    mean_router_gpu_util=0, 
+    max_router_gpu_util=0
+)
+
 # ------------------------------------------------------------
 
 def _memory_cleaner(to_clean: list) -> None:
@@ -31,25 +48,53 @@ def _memory_cleaner(to_clean: list) -> None:
 
     torch.cuda.empty_cache()
 
+    return
+
+def _gpu_manage(prev_gpu_summ: GPUSumm, gpu_summ: GPUSumm):
+
+    if (prev_gpu_summ.mean_router_gpu_util < gpu_summ.mean_router_gpu_util):
+        pass
+        
+    elif (prev_gpu_summ.max_router_gpu_util < gpu_summ.max_router_gpu_util):
+        pass
+
+
+def _gpu_check(config: ModelConfig):
+
+    global GPUSumm
+    prev_gpu_summ = GPUSumm
+
+    gpu_mem_utils = []
+
     for i in range(torch.cuda.device_count()):
 
         device_name: str = torch.cuda.get_device_name(i)
+
+        if (device_name not in gpu_devices):
+
+            gpu_devices[device_name] = GPUStat(
+                mean_router_gpu_util=0,
+                max_router_gpu_util=0
+            )
+
         free_mem, total_mem = torch.cuda.mem_get_info(i)
-
         used_mem: int = total_mem - free_mem
+
         allocated: int = torch.cuda.memory_allocated(i)
-
         reserved: int = torch.cuda.memory_reserved(i)
-        to_gb: float = lambda b: b / (1024 ** 3)
-        
-        print(f"GPU {i}: {device_name}")
-        print(f"Memory Used : {to_gb(used_mem):.2f} GB / {to_gb(total_mem):.2f} GB")
-        print(f"Memory Allocated   : {to_gb(allocated):.2f} GB")
-        print(f"Memory Reserved    : {to_gb(reserved):.2f} GB\n")
 
-    return
+        gpu_devices[device_name].
+        
+
+        gpu_mem_utils.append(used_mem)
+
+    util_stat.max_router_gpu_util = max(gpu_mem_utils)
+    util_stat.mean_router_gpu_util = sum(gpu_mem_utils) / len(gpu_mem_utils)
+    _gpu_manage(prev_util_stat, util_stat)
 
 async def LoadModel(config: ModelConfig, payload: PromptPayload) -> tuple[PreTrainedModel, TokenizerBackend] | dict[str | Literal["error"], any] | None:
+
+    gpu_util = _gpu_check(config, )
 
     if (config.model in catalog.model_config_catalog_dict):
         print("Model is already in memory")
@@ -99,3 +144,8 @@ def Fallback(config: ModelConfig, prompt: PromptPayload) -> BroadcastConfigReply
         return BroadcastConfigReply(reply="RISKY")
     elif window_ratio > 0.75:
         return BroadcastConfigReply(reply="NOT GOOD")
+
+
+def Batch(config: ModelConfig, prompt: list[PromptPayload]):
+
+    with Pool as p:
